@@ -33,13 +33,15 @@ const READ_ERROR =
   "This image could not be read. Your browser may not support the format; try a PNG, JPEG, or WebP file.";
 
 // The suggested colors for each mode, so a theme looks right without any
-// picking. Tone Map reads best with two accents (one for the darker tones,
-// one for the lighter). Palette Map and Poster use all six signature colors.
+// picking. Tone Map reads best with the background, two accents, and the
+// text color: shadows and highlights stay in the theme's own dark and light,
+// and the accents color the tones between. Palette Map and Poster use all
+// six signature colors.
 const getModeColors = (paletteName: string, mode: ColorizeMode) => {
   const { colors } = colorPalettes[paletteName];
 
   return mode === "toneMap"
-    ? [colors.primary, colors.secondary]
+    ? [colors.background, colors.primary, colors.secondary, colors.foreground]
     : [...new Set(Object.values(colors))];
 };
 
