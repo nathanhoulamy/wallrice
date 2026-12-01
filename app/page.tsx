@@ -10,11 +10,11 @@ import { useWallriceController } from "../hooks/useWallriceController";
 
 export default function ModernImageColorizer() {
   const {
-    canvasRef,
     heroSectionProps,
     previewProps,
     uploadPanelProps,
     colorSelectionPanelProps,
+    comparisonProps,
   } = useWallriceController();
 
   return (
@@ -35,18 +35,11 @@ export default function ModernImageColorizer() {
           <ImageUploadPanel {...uploadPanelProps} />
           <div className="lg:col-span-2 space-y-8">
             <ColorSelectionPanel {...colorSelectionPanelProps} />
-            {previewProps.originalWallpaperUrl &&
-              uploadPanelProps.processedImage && (
-                <ComparisonPreview
-                  originalImageUrl={previewProps.originalWallpaperUrl}
-                  processedImageUrl={uploadPanelProps.processedImage}
-                />
-              )}
+            {comparisonProps && <ComparisonPreview {...comparisonProps} />}
           </div>
         </div>
       </div>
 
-      <canvas ref={canvasRef} style={{ display: "none" }} />
       </main>
       <Footer />
     </div>

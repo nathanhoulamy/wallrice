@@ -11,7 +11,6 @@ interface ColorSelectionPanelProps {
   customColorInputError: string | null;
   customColorPickerValue: string;
   canAddCustomColor: boolean;
-  MAX_COLORS: number;
   onPaletteChange: (palette: string) => void;
   onColorSelection: (colorHex: string) => void;
   onAddCustomColor: () => void;
@@ -31,7 +30,6 @@ export function ColorSelectionPanel({
   customColorInputError,
   customColorPickerValue,
   canAddCustomColor,
-  MAX_COLORS,
   onPaletteChange,
   onColorSelection,
   onAddCustomColor,
@@ -45,7 +43,7 @@ export function ColorSelectionPanel({
     <div className="lg:col-span-2 space-y-8 self-start">
       <div className="flex items-start md:items-center justify-between flex-col md:flex-row">
         <h2 className="text-lg font-semibold text-slate-800 mb-4 md:mb-0 ">
-          Color Selection ({activeColors.length}/{MAX_COLORS})
+          Color Selection ({activeColors.length})
         </h2>
 
         <div className="flex gap-2">
@@ -123,7 +121,6 @@ export function ColorSelectionPanel({
                     }`}
                     style={{ backgroundColor: colorHex }}
                     title={colorHex}
-                    disabled={!isSelected && activeColors.length >= MAX_COLORS}
                   >
                     {isSelected && (
                       <div className="absolute -top-1 -right-1 w-4 h-4 bg-slate-800 rounded-full flex items-center justify-center">
@@ -152,6 +149,10 @@ export function ColorSelectionPanel({
             <li>
               Disable &quot;Preserve Edges&quot; in advanced settings for more
               widespread coloring.
+            </li>
+            <li>
+              The preview updates as you go. The full-size image is rendered
+              when you download.
             </li>
           </ul>
           <span className="block mt-4 text-xs text-slate-500">
@@ -231,7 +232,6 @@ export function ColorSelectionPanel({
                     }`}
                     style={{ backgroundColor: color }}
                     title={color}
-                    disabled={!isSelected && activeColors.length >= MAX_COLORS}
                   >
                     {isSelected && (
                       <div className="absolute -top-1 -right-1 w-4 h-4 bg-slate-800 rounded-full flex items-center justify-center">

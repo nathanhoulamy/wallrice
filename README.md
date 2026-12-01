@@ -29,7 +29,7 @@ Three modes are available:
 - **Palette Map**: softly blends each pixel toward the nearest selected palette colors.
 - **Mood Match**: remaps the image's lightness range into the palette's range.
 
-Images larger than 4096px on their longest side are resized for speed, with an option to process at full resolution.
+The live preview runs on a downscaled copy of the image; the full-size render happens on download. Images larger than 4096px on their longest side are resized on export, with an option to keep the full resolution.
 
 ## Getting Started
 
@@ -67,10 +67,8 @@ Images larger than 4096px on their longest side are resized for speed, with an o
 1.  **Upload an Image**: Click the upload area or drag and drop an image file.
 2.  **Choose a Color Palette**: Select from pre-built themes or define custom colors.
 3.  **Select Colors**: Pick specific colors from the palette, and add custom ones if needed.
-4.  **Adjust Colorization**: Use the strength slider, mode, and advanced settings to fine-tune your image.
-5.  **Process Image**: Click "Colorize" to apply the selected colors.
-6.  **Preview**: View your colorized wallpaper in the preview.
-7.  **Download**: Save your creation as a PNG file.
+4.  **Adjust**: Choose a mode and use the strength slider and advanced settings. The preview updates as you go.
+5.  **Download**: The full-size image is rendered and saved as a PNG file.
 
 ### Available Color Palettes
 

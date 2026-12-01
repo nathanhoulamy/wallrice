@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import type React from "react";
 import { Eye, EyeOff, ImageIcon, Palette } from "lucide-react";
 import { GlassDock } from "./LiquidGlass";
@@ -33,8 +33,6 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
   osMode = "macos",
   originalWallpaperUrl,
 }) => {
-  const [currentWallpaper, setCurrentWallpaper] = useState(wallpaperUrl);
-  const [newWallpaper, setNewWallpaper] = useState<string | null>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
 
@@ -56,32 +54,6 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
     terminalType: "windows11",
   });
 
-  useEffect(() => {
-    if (wallpaperUrl === currentWallpaper || wallpaperUrl === newWallpaper) {
-      return;
-    }
-
-    const img = new Image();
-    img.src = wallpaperUrl;
-    img.onload = () => {
-      setNewWallpaper(wallpaperUrl);
-    };
-  }, [wallpaperUrl, currentWallpaper, newWallpaper]);
-
-  // Preload original wallpaper if provided
-  useEffect(() => {
-    if (!originalWallpaperUrl) return;
-    const img = new Image();
-    img.src = originalWallpaperUrl;
-  }, [originalWallpaperUrl]);
-
-  const handleTransitionEnd = () => {
-    if (newWallpaper) {
-      setCurrentWallpaper(newWallpaper);
-      setNewWallpaper(null);
-    }
-  };
-
   return (
     <div
       className="relative w-full max-w-4xl mx-auto"
@@ -100,7 +72,7 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
             <div
               className="absolute inset-0 bg-cover bg-center transition-opacity duration-200"
               style={{
-                backgroundImage: `url(${currentWallpaper})`,
+                backgroundImage: `url(${wallpaperUrl})`,
                 opacity: isShowingOriginal && originalWallpaperUrl ? 0 : 1,
               }}
             />
@@ -113,17 +85,6 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
                 }}
               />
             )}
-            <div
-              onTransitionEnd={handleTransitionEnd}
-              className="absolute inset-0 bg-cover bg-center transition-opacity duration-500"
-              style={{
-                backgroundImage:
-                  newWallpaper && !isShowingOriginal
-                    ? `url(${newWallpaper})`
-                    : "none",
-                opacity: newWallpaper && !isShowingOriginal ? 1 : 0,
-              }}
-            />
 
             {/* Render different UI based on mode */}
             {osMode === "linux" ? (
