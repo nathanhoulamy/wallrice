@@ -32,7 +32,12 @@ const source = new FakeImageData(
   2
 ) as unknown as ImageData;
 const run = (colors: string[], options = {}) =>
-  colorize(source, colors, { ...DEFAULT_COLORIZE_OPTIONS, preserveEdges: false, ...options });
+  colorize(source, colors, {
+    ...DEFAULT_COLORIZE_OPTIONS,
+    mode: "toneMap",
+    preserveEdges: false,
+    ...options,
+  });
 const luma = (d: Uint8ClampedArray, i: number) =>
   0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
 
