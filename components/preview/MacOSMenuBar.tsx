@@ -14,7 +14,7 @@ export const MacOSMenuBar: React.FC<MacOSMenuBarProps> = ({ uiHidden }) => (
   >
     <div
       className="absolute inset-0 z-10"
-      style={{ background: "rgba(255,255,255,0.15)" }}
+      style={{ background: "rgba(0,0,0,0.28)" }}
     />
     <div className="relative z-30 flex w-full items-center justify-between">
       <div className="flex items-center space-x-6 select-none">

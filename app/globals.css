@@ -1,14 +1,15 @@
 @import "tailwindcss";
 
-/* Neutral chrome. The page overrides these with the selected palette. */
+/* Defaults match the default palette (Catppuccin). The page sets these from
+   whichever palette is selected. */
 :root {
-  --bg: #ffffff;
-  --fg: #0f172a;
-  --muted: #5b6577;
-  --line: #e2e8f0;
-  --panel: #f6f7f9;
-  --accent: #0f172a;
-  --accent-ink: #ffffff;
+  --bg: #1e1e2e;
+  --fg: #cdd6f4;
+  --muted: #9198b3;
+  --line: #3a3c50;
+  --panel: #2a2b3c;
+  --accent: #cba6f7;
+  --accent-ink: #111827;
 }
 
 @theme inline {
@@ -21,6 +22,10 @@
   --color-accent-ink: var(--accent-ink);
   --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
   --font-mono: var(--font-victor-mono), ui-monospace, monospace;
+}
+
+html {
+  background: var(--bg);
 }
 
 html,

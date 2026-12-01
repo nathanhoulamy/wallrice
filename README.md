@@ -10,13 +10,13 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 
 ## Features
 
-- **Built-in Color Palettes**: Choose from themes like Catppuccin, Gruvbox, Dracula, and more.
+- **Live Preview**: Every change shows up right away on a macOS, Linux, or Windows 11 desktop mock. A sample wallpaper is recolored before you upload anything.
+- **Built-in Color Palettes**: Choose from themes like Catppuccin, Gruvbox, Dracula, and more. The page itself takes on the selected palette.
 - **Custom Color Selection**: Select specific colors from palettes or add your own.
-- **Three Colorization Modes**: Tone Map, Palette Map, and Mood Match.
-- **Advanced Colorization Settings**: Fine-tune saturation, contrast, and brightness.
-- **Preview**: Visualize your colorized wallpaper on a macOS, Linux, or Windows 11 desktop.
-- **Before/After Comparison**: Toggle the original in the preview, or open the side-by-side detail view.
-- **UI Toggle**: Hide or show interface elements for clean previews.
+- **Three Colorization Modes**: Palette Map, Tone Map, and Mood Match, each shown as a live thumbnail of your wallpaper.
+- **Before/After Comparison**: Drag a divider across the preview to compare with the original.
+- **Adjustments**: Strength, saturation, contrast, and brightness.
+- **PNG or JPEG Export**: Rendered at full size when you download.
 - **Private by Design**: Images are processed in the browser and never uploaded.
 
 ## How It Works
@@ -25,9 +25,9 @@ WallRice uses a locally-executed image processing engine powered by the browser'
 
 Three modes are available:
 
-- **Tone Map**: keeps the source lightness and maps tones through the palette.
-- **Palette Map**: softly blends each pixel toward the nearest selected palette colors.
-- **Mood Match**: remaps the image's lightness range into the palette's range.
+- **Palette Map** (default): keeps the image's lightness and shifts each area toward the nearest selected palette colors. The most natural result for photos.
+- **Tone Map**: treats the palette as a gradient from dark to light and picks each color by lightness. Bold, like a poster.
+- **Mood Match**: Tone Map, with the image's lightness range remapped into the palette's range.
 
 The live preview runs on a downscaled copy of the image; the full-size render happens on download. Images larger than 4096px on their longest side are resized on export, with an option to keep the full resolution.
 
@@ -64,11 +64,11 @@ The live preview runs on a downscaled copy of the image; the full-size render ha
 
 ## How to Use
 
-1.  **Upload an Image**: Click the upload area or drag and drop an image file.
-2.  **Choose a Color Palette**: Select from pre-built themes or define custom colors.
-3.  **Select Colors**: Pick specific colors from the palette, and add custom ones if needed.
-4.  **Adjust**: Choose a mode and use the strength slider and advanced settings. The preview updates as you go.
-5.  **Download**: The full-size image is rendered and saved as a PNG file.
+1.  **Add a Wallpaper**: Drop an image on the upload area or click to browse.
+2.  **Choose a Palette**: Pick a theme. All of its colors start selected.
+3.  **Refine the Colors**: Deselect colors you don't want, or add custom ones.
+4.  **Adjust**: Choose a mode and set the strength. The preview updates as you go.
+5.  **Download**: Pick PNG or JPEG. The full-size image is rendered and saved.
 
 ### Available Color Palettes
 
