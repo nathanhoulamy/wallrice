@@ -11,7 +11,7 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 ## Features
 
 - **Live Preview**: Every change shows up right away on a macOS, Linux, or Windows 11 desktop mock. A sample wallpaper is recolored before you upload anything.
-- **Built-in Color Palettes**: Choose from themes like Catppuccin, Gruvbox, Dracula, and more. The page itself takes on the selected palette.
+- **Full Color Palettes**: 14 themes and 33 variants, each with its complete official palette (Catppuccin Mocha has all 26 colors, for example). The page itself takes on the selected palette.
 - **Custom Color Selection**: Select specific colors from palettes or add your own.
 - **Three Colorization Modes**: Palette Map, Tone Map, and Mood Match, each shown as a live thumbnail of your wallpaper.
 - **Before/After Comparison**: Drag a divider across the preview to compare with the original.
@@ -65,30 +65,31 @@ The live preview runs on a downscaled copy of the image; the full-size render ha
 ## How to Use
 
 1.  **Add a Wallpaper**: Drop an image on the upload area or click to browse.
-2.  **Choose a Palette**: Pick a theme. All of its colors start selected.
+2.  **Choose a Palette**: Pick a theme, then a variant if it has several. All of its colors start selected.
 3.  **Refine the Colors**: Deselect colors you don't want, or add custom ones.
 4.  **Adjust**: Choose a mode and set the strength. The preview updates as you go.
 5.  **Download**: Pick PNG or JPEG. The full-size image is rendered and saved.
 
 ### Available Color Palettes
 
-- **Catppuccin**
-- **Gruvbox**
-- **Dracula**
-- **Everforest**
-- **Tokyo Night**
+Each theme ships with its full official palette, and with its variants where it has them:
+
+- **Catppuccin**: Mocha, Macchiato, Frappé, Latte
+- **Gruvbox**: Dark, Light
+- **Dracula**: Dracula, Alucard
+- **Everforest**: Dark, Light
+- **Tokyo Night**: Night, Storm, Moon, Day
 - **Night Owl**
 - **Nord**
-- **Rosé Pine**
-- **Ayu Dark**
-- **Flexoki Light**
-- **Flexoki Dark**
-- **Gruvbox Material**
-- **Solarized Dark**
-- **One Dark**
-- **Kanagawa**
+- **Rosé Pine**: Main, Moon, Dawn
+- **Ayu**: Dark, Mirage, Light
+- **Flexoki**: Dark, Light
+- **Gruvbox Material**: Dark, Light
+- **Solarized**: Dark, Light
+- **One**: Dark, Light
+- **Kanagawa**: Wave, Dragon, Lotus
 
-Missing a palette? Add it to `lib/colorPalettes.ts` and open a pull request.
+Missing a palette or variant? Add it to `lib/colorPalettes.ts` and open a pull request.
 
 ## Built With
 

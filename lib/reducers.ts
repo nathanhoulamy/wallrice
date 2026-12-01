@@ -15,8 +15,7 @@ export type ColorSelectionAction =
   | { type: "REMOVE_CUSTOM_COLOR"; color: string }
   | { type: "SET_CUSTOM_COLOR_INPUT"; input: string }
   | { type: "TOGGLE_CUSTOM_COLOR_INPUT" }
-  | { type: "RESET_COLORS"; defaultColors: string[] }
-  | { type: "SELECT_ALL_COLORS"; allColors: string[] };
+  | { type: "SELECT_COLORS"; colors: string[] };
 
 export const colorSelectionReducer = (
   state: ColorSelectionState,
@@ -58,10 +57,8 @@ export const colorSelectionReducer = (
       return { ...state, customColorInput: action.input };
     case "TOGGLE_CUSTOM_COLOR_INPUT":
       return { ...state, showCustomColorInput: !state.showCustomColorInput };
-    case "RESET_COLORS":
-      return { ...state, activeColors: action.defaultColors, customColors: [] };
-    case "SELECT_ALL_COLORS":
-      return { ...state, activeColors: action.allColors };
+    case "SELECT_COLORS":
+      return { ...state, activeColors: action.colors };
     default:
       return state;
   }

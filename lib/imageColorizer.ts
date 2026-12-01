@@ -7,6 +7,11 @@ const RANGE_SAMPLE_COUNT = 50000;
 // Tone Map and Mood Match output depends only on source lightness, so the
 // whole color pipeline is precomputed per lightness step.
 const LUT_SIZE = 4096;
+// Palette Map grid: one node every 5 sRGB levels, so nodes land on whole
+// channel values (0, 5, ... 255).
+const LIGHTNESS_MATCH_WEIGHT = 0.3;
+const GRID_STEP = 5;
+const GRID_SIZE = 255 / GRID_STEP + 1;
 
 export const MAX_PROCESSING_DIMENSION = 4096;
 export const PREVIEW_DIMENSION = 1280;
@@ -270,6 +275,10 @@ const forEachRow = async (
   }
 };
 
+// The most recent Palette Map grid. The preview, the thumbnails, and the
+// export usually ask for the same one in a row.
+let lastGrid: { key: string; grid: Float32Array } | null = null;
+
 // Returns a colorized copy of the source; the source is left untouched.
 export const colorize = async (
   source: ImageData,
@@ -324,14 +333,60 @@ export const colorize = async (
     }
   }
 
-  const paletteL = palette.map((color) => color[0]);
-  const paletteA = palette.map((color) => color[1]);
-  const paletteB = palette.map((color) => color[2]);
+  // Palette Map: keep each pixel's lightness and pull its chroma toward
+  // nearby palette colors, weighted by perceptual distance. The mapping is
+  // precomputed on a grid over sRGB and read back with trilinear
+  // interpolation, so its cost does not grow with the palette size.
+  let grid: Float32Array | null = null;
+  // Strength is applied after the lookup, so it is not part of the key.
+  const gridKey = [selectedColors, saturation, contrast, brightness].join();
+
+  if (!lut && lastGrid?.key === gridKey) {
+    grid = lastGrid.grid;
+  } else if (!lut) {
+    grid = new Float32Array(GRID_SIZE ** 3 * 3);
+    lastGrid = { key: gridKey, grid };
+    let offset = 0;
+
+    for (let ri = 0; ri < GRID_SIZE; ri++) {
+      for (let gi = 0; gi < GRID_SIZE; gi++) {
+        for (let bi = 0; bi < GRID_SIZE; bi++) {
+          const [L, a, b] = rgbToOklab(
+            ri * GRID_STEP,
+            gi * GRID_STEP,
+            bi * GRID_STEP
+          );
+          let totalWeight = 0;
+          let weightedA = 0;
+          let weightedB = 0;
+
+          for (const color of palette) {
+            // Lightness counts for little in the match: the pixel keeps its
+            // own lightness anyway, and a dark green should still find the
+            // palette's green even when that green is much brighter.
+            const deltaL = (L - color[0]) * LIGHTNESS_MATCH_WEIGHT;
+            const deltaA = a - color[1];
+            const deltaB = b - color[2];
+            const weight =
+              1 /
+              (deltaL * deltaL + deltaA * deltaA + deltaB * deltaB + 0.0004);
+
+            totalWeight += weight;
+            weightedA += color[1] * weight;
+            weightedB += color[2] * weight;
+          }
+
+          finish(L, weightedA / totalWeight, weightedB / totalWeight);
+          grid.set(rgb, offset);
+          offset += 3;
+        }
+      }
+    }
+  }
 
   await forEachRow(0, height, shouldAbort, (y) => {
     for (let x = 0; x < width; x++) {
-      const p = y * width + x;
-      const i = p * 4;
+      const i = (y * width + x) * 4;
 
       if (src[i + 3] === 0) continue;
 
@@ -342,22 +397,30 @@ export const colorize = async (
       let newG: number;
       let newB: number;
 
-      // Inlined OKLab conversion of the source pixel.
-      const linearR = SRGB_TO_LINEAR[r];
-      const linearG = SRGB_TO_LINEAR[g];
-      const linearB = SRGB_TO_LINEAR[b];
-      const l = Math.cbrt(
-        0.4122214708 * linearR + 0.5363325363 * linearG + 0.0514459929 * linearB
-      );
-      const m = Math.cbrt(
-        0.2119034982 * linearR + 0.6806995451 * linearG + 0.1073969566 * linearB
-      );
-      const s = Math.cbrt(
-        0.0883024619 * linearR + 0.2817188376 * linearG + 0.6299787005 * linearB
-      );
-      const lightness = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
-
       if (lut) {
+        // Inlined OKLab lightness of the source pixel.
+        const linearR = SRGB_TO_LINEAR[r];
+        const linearG = SRGB_TO_LINEAR[g];
+        const linearB = SRGB_TO_LINEAR[b];
+        const lightness =
+          0.2104542553 *
+            Math.cbrt(
+              0.4122214708 * linearR +
+                0.5363325363 * linearG +
+                0.0514459929 * linearB
+            ) +
+          0.793617785 *
+            Math.cbrt(
+              0.2119034982 * linearR +
+                0.6806995451 * linearG +
+                0.1073969566 * linearB
+            ) -
+          0.0040720468 *
+            Math.cbrt(
+              0.0883024619 * linearR +
+                0.2817188376 * linearG +
+                0.6299787005 * linearB
+            );
         const step =
           clamp(Math.round(lightness * (LUT_SIZE - 1)), 0, LUT_SIZE - 1) * 3;
 
@@ -365,30 +428,38 @@ export const colorize = async (
         newG = lut[step + 1];
         newB = lut[step + 2];
       } else {
-        // Palette Map: keep the lightness and blend chroma toward nearby
-        // palette colors, weighted by perceptual distance.
-        const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-        const bAxis = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-        let totalWeight = 0;
-        let weightedA = 0;
-        let weightedB = 0;
+        // Trilinear interpolation between the eight surrounding grid nodes.
+        const table = grid!;
+        const r0 = Math.min((r / GRID_STEP) | 0, GRID_SIZE - 2);
+        const g0 = Math.min((g / GRID_STEP) | 0, GRID_SIZE - 2);
+        const b0 = Math.min((b / GRID_STEP) | 0, GRID_SIZE - 2);
+        const tr = r / GRID_STEP - r0;
+        const tg = g / GRID_STEP - g0;
+        const tb = b / GRID_STEP - b0;
+        const base = ((r0 * GRID_SIZE + g0) * GRID_SIZE + b0) * 3;
+        const stepG = GRID_SIZE * 3;
+        const stepR = GRID_SIZE * stepG;
+        const w000 = (1 - tr) * (1 - tg) * (1 - tb);
+        const w001 = (1 - tr) * (1 - tg) * tb;
+        const w010 = (1 - tr) * tg * (1 - tb);
+        const w011 = (1 - tr) * tg * tb;
+        const w100 = tr * (1 - tg) * (1 - tb);
+        const w101 = tr * (1 - tg) * tb;
+        const w110 = tr * tg * (1 - tb);
+        const w111 = tr * tg * tb;
+        const at = (channel: number) =>
+          table[base + channel] * w000 +
+          table[base + 3 + channel] * w001 +
+          table[base + stepG + channel] * w010 +
+          table[base + stepG + 3 + channel] * w011 +
+          table[base + stepR + channel] * w100 +
+          table[base + stepR + 3 + channel] * w101 +
+          table[base + stepR + stepG + channel] * w110 +
+          table[base + stepR + stepG + 3 + channel] * w111;
 
-        for (let c = 0; c < paletteL.length; c++) {
-          const deltaL = (lightness - paletteL[c]) * 1.5;
-          const deltaA = a - paletteA[c];
-          const deltaB = bAxis - paletteB[c];
-          const weight =
-            1 / (deltaL * deltaL + deltaA * deltaA + deltaB * deltaB + 0.0004);
-
-          totalWeight += weight;
-          weightedA += paletteA[c] * weight;
-          weightedB += paletteB[c] * weight;
-        }
-
-        finish(lightness, weightedA / totalWeight, weightedB / totalWeight);
-        newR = rgb[0];
-        newG = rgb[1];
-        newB = rgb[2];
+        newR = at(0);
+        newG = at(1);
+        newB = at(2);
       }
 
       if (strength < 1) {

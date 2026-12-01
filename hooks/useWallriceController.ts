@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { colorPalettes } from "../lib/colorPalettes";
+import { colorPalettes, DEFAULT_PALETTE } from "../lib/colorPalettes";
 import {
   colorize,
   drawToImageData,
@@ -26,7 +26,6 @@ import { colorSelectionReducer, type OSMode } from "../lib/reducers";
 
 // Photo by Andrew Ridley on Unsplash (https://unsplash.com/photos/Kt5hRENuotI).
 const DEFAULT_WALLPAPER = "/wallpaper.jpg";
-const DEFAULT_PALETTE = "catppuccin";
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/;
 const MOBILE_QUERY = "(max-width: 767px)";
 
@@ -35,8 +34,9 @@ const READ_ERROR =
 
 // Every palette color starts selected: Palette Map needs the whole palette
 // to find a close match for each area of the image.
-const getDefaultPaletteColors = (paletteName: string) =>
-  Object.values(colorPalettes[paletteName].colors);
+const getAllPaletteColors = (paletteName: string) => [
+  ...new Set(Object.values(colorPalettes[paletteName].swatches)),
+];
 
 const subscribeToMobileQuery = (onChange: () => void) => {
   const query = window.matchMedia(MOBILE_QUERY);
@@ -86,7 +86,7 @@ export const useWallriceController = () => {
 
   const [colors, dispatchColors] = useReducer(colorSelectionReducer, {
     selectedPalette: DEFAULT_PALETTE,
-    activeColors: getDefaultPaletteColors(DEFAULT_PALETTE),
+    activeColors: getAllPaletteColors(DEFAULT_PALETTE),
     customColors: [],
     customColorInput: "#ffffff",
     showCustomColorInput: false,
@@ -382,7 +382,7 @@ export const useWallriceController = () => {
         dispatchColors({
           type: "SET_PALETTE",
           palette,
-          defaultColors: getDefaultPaletteColors(palette),
+          defaultColors: getAllPaletteColors(palette),
         }),
       onColorSelection: (color: string) =>
         dispatchColors({ type: "TOGGLE_COLOR", color }),
@@ -397,18 +397,18 @@ export const useWallriceController = () => {
         dispatchColors({ type: "SET_CUSTOM_COLOR_INPUT", input }),
       onToggleCustomColorInput: () =>
         dispatchColors({ type: "TOGGLE_CUSTOM_COLOR_INPUT" }),
-      onResetColors: () =>
+      // The six role colors: enough for a clean Tone Map.
+      onSelectCoreColors: () =>
         dispatchColors({
-          type: "RESET_COLORS",
-          defaultColors: getDefaultPaletteColors(selectedPalette),
+          type: "SELECT_COLORS",
+          colors: [
+            ...new Set(Object.values(colorPalettes[selectedPalette].colors)),
+          ],
         }),
       onSelectAllColors: () =>
         dispatchColors({
-          type: "SELECT_ALL_COLORS",
-          allColors: [
-            ...Object.values(colorPalettes[selectedPalette].colors),
-            ...customColors,
-          ],
+          type: "SELECT_COLORS",
+          colors: [...getAllPaletteColors(selectedPalette), ...customColors],
         }),
     },
   };

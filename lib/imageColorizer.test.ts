@@ -19,6 +19,9 @@ class FakeImageData {
 const { colorize, DEFAULT_COLORIZE_OPTIONS } = await import(
   "./imageColorizer.ts"
 );
+const { colorPalettes, paletteFamilies, DEFAULT_PALETTE } = await import(
+  "./colorPalettes.ts"
+);
 
 const pixels = [
   [200, 30, 30, 255],
@@ -76,5 +79,44 @@ test("contrast is continuous around 1", async () => {
   const b = await run(["#1e1e2e", "#cba6f7"], { contrast: 1.05 });
   for (let i = 0; i < 12; i++) {
     assert.ok(Math.abs(a.data[i] - b.data[i]) <= 8);
+  }
+});
+
+test("paletteMap keeps lightness, on and between grid nodes", async () => {
+  const out = await run(["#000000", "#ffffff"], { mode: "paletteMap" });
+  // Mid gray (128 is between nodes) stays the same neutral gray.
+  assert.deepEqual([...out.data.slice(8, 11)], [128, 128, 128]);
+});
+
+test("paletteMap moves a color toward the nearest palette color", async () => {
+  const out = await run(["#1e1e2e", "#a6e3a1", "#f38ba8"], { mode: "paletteMap" });
+  // The green pixel stays green-dominant; the red pixel stays red-dominant.
+  assert.ok(out.data[5] > out.data[4] && out.data[5] > out.data[6]);
+  assert.ok(out.data[0] > out.data[1] && out.data[0] > out.data[2]);
+});
+
+test("palette data is well formed", () => {
+  const hex = /^#[0-9a-f]{6}$/;
+
+  assert.ok(colorPalettes[DEFAULT_PALETTE]);
+
+  for (const [key, palette] of Object.entries(colorPalettes)) {
+    const swatches = Object.values(palette.swatches);
+
+    assert.ok(swatches.length >= 6, key);
+    for (const color of [...swatches, ...Object.values(palette.colors)]) {
+      assert.match(color, hex, key);
+    }
+    // "Core" is a subset of "All".
+    for (const [role, color] of Object.entries(palette.colors)) {
+      assert.ok(swatches.includes(color), `${key}: ${role} is not a swatch`);
+    }
+  }
+
+  // Only themes with several variants need variant names.
+  for (const { name, keys } of paletteFamilies) {
+    for (const key of keys) {
+      assert.equal(colorPalettes[key].variant !== "", keys.length > 1, name);
+    }
   }
 });
