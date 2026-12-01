@@ -19,6 +19,7 @@ export default function ModernImageColorizer() {
 
   return (
     <div className="min-h-screen bg-background">
+      <main>
       <HeroSection {...heroSectionProps} />
 
       {/* MacBook Preview */}
@@ -46,6 +47,7 @@ export default function ModernImageColorizer() {
       </div>
 
       <canvas ref={canvasRef} style={{ display: "none" }} />
+      </main>
       <Footer />
     </div>
   );

@@ -200,13 +200,16 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
             {onToggleUi && (
               <div
                 className={`absolute bottom-4 right-4 z-50 flex space-x-2 ${
-                  isHovered ? "opacity-100" : "opacity-0 pointer-events-none"
+                  isHovered
+                    ? "opacity-100"
+                    : "opacity-0 pointer-events-none focus-within:opacity-100 focus-within:pointer-events-auto"
                 }`}
               >
                 <button
                   onClick={onToggleUi}
                   className="bg-black/60 backdrop-blur-md hover:bg-black/70 text-white border border-white/20 rounded-full p-2 shadow-lg transition-all duration-300"
-                  title="Choose preview style"
+                  title={uiHidden ? "Show desktop UI" : "Hide desktop UI"}
+                  aria-label={uiHidden ? "Show desktop UI" : "Hide desktop UI"}
                   style={{
                     boxShadow:
                       "0 4px 12px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1)",
@@ -223,6 +226,11 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
                     onClick={() => setIsShowingOriginal((v) => !v)}
                     className="bg-black/60 backdrop-blur-md hover:bg-black/70 text-white border border-white/20 rounded-full p-2 shadow-lg transition-all duration-300"
                     title={
+                      isShowingOriginal
+                        ? "Show colorized wallpaper"
+                        : "Show original wallpaper"
+                    }
+                    aria-label={
                       isShowingOriginal
                         ? "Show colorized wallpaper"
                         : "Show original wallpaper"

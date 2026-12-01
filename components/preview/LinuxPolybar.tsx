@@ -1,6 +1,7 @@
 import type React from "react";
 import { Power } from "lucide-react";
 import type { TerminalPalette } from "./types";
+import { Clock } from "./Clock";
 
 interface LinuxPolybarProps {
   terminalPalette?: TerminalPalette;
@@ -42,17 +43,19 @@ export const LinuxPolybar: React.FC<LinuxPolybarProps> = ({
       }}
     >
       <span>
-        {new Date().toLocaleDateString([], {
-          month: "short",
-          day: "numeric",
-        })}
+        <Clock
+          format={(now) =>
+            now.toLocaleDateString([], { month: "short", day: "numeric" })
+          }
+        />
       </span>
       <span>
         /{" "}
-        {new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
+        <Clock
+          format={(now) =>
+            now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          }
+        />
       </span>
     </div>
 

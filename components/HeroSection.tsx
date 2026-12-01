@@ -37,10 +37,15 @@ export function HeroSection({
 
       {/* OS Toggle Button */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 hidden md:flex justify-center">
-        <div className="flex bg-slate-50 rounded-lg p-1 border border-slate-200">
+        <div
+          role="group"
+          aria-label="Preview operating system"
+          className="flex bg-slate-50 rounded-lg p-1 border border-slate-200"
+        >
           <button
             onClick={() => onOSChange("macos")}
-            className={`flex items-center cursor-pointer gap-2 px-3 py-1.5 rounded-md text-sm transition-colors outline-none focus:outline-none focus-visible:outline-none focus:ring-0 select-none ${
+            aria-pressed={osMode === "macos"}
+            className={`flex items-center cursor-pointer gap-2 px-3 py-1.5 rounded-md text-sm transition-colors select-none ${
               osMode === "macos"
                 ? "bg-white text-slate-900 shadow-sm border border-slate-200/50"
                 : "text-slate-600 hover:text-slate-900 border border-transparent"
@@ -48,7 +53,7 @@ export function HeroSection({
           >
             <Image
               src="/logo/apple.svg"
-              alt="macOS"
+              alt=""
               width={12}
               height={12}
               className="w-3 h-3 opacity-80"
@@ -57,7 +62,8 @@ export function HeroSection({
           </button>
           <button
             onClick={() => onOSChange("linux")}
-            className={`flex items-center cursor-pointer gap-2 px-3 py-1.5 rounded-md text-sm transition-colors outline-none focus:outline-none focus-visible:outline-none focus:ring-0 select-none ${
+            aria-pressed={osMode === "linux"}
+            className={`flex items-center cursor-pointer gap-2 px-3 py-1.5 rounded-md text-sm transition-colors select-none ${
               osMode === "linux"
                 ? "bg-white text-slate-900 shadow-sm border border-slate-200/50"
                 : "text-slate-600 hover:text-slate-900 border border-transparent"
@@ -65,7 +71,7 @@ export function HeroSection({
           >
             <Image
               src="/logo/linux.svg"
-              alt="Linux"
+              alt=""
               width={12}
               height={12}
               className="w-3 h-3 opacity-80"
@@ -74,7 +80,8 @@ export function HeroSection({
           </button>
           <button
             onClick={() => onOSChange("windows11")}
-            className={`flex items-center cursor-pointer gap-2 px-3 py-1.5 rounded-md text-sm transition-colors outline-none focus:outline-none focus-visible:outline-none focus:ring-0 select-none ${
+            aria-pressed={osMode === "windows11"}
+            className={`flex items-center cursor-pointer gap-2 px-3 py-1.5 rounded-md text-sm transition-colors select-none ${
               osMode === "windows11"
                 ? "bg-white text-slate-900 shadow-sm border border-slate-200/50"
                 : "text-slate-600 hover:text-slate-900 border border-transparent"
@@ -82,7 +89,7 @@ export function HeroSection({
           >
             <Image
               src="/logo/windows.svg"
-              alt="Windows 11"
+              alt=""
               width={12}
               height={12}
               className="w-3 h-3 opacity-80"

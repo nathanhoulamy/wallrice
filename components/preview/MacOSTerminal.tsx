@@ -74,13 +74,8 @@ export const MacOSTerminal: React.FC<MacOSTerminalProps> = ({
           >
             <div>
               <span style={{ color: terminalPalette.primary }}>$</span>{" "}
-              <span style={{ color: terminalPalette.primary }}>npx</span>{" "}
-              <span style={{ color: terminalPalette.foreground }}>
-                wallrice
-              </span>{" "}
-              <span style={{ color: terminalPalette.secondary }}>
-                --palette
-              </span>{" "}
+              <span style={{ color: terminalPalette.primary }}>export</span>{" "}
+              <span style={{ color: terminalPalette.secondary }}>THEME</span>=
               <span style={{ color: terminalPalette.accent }}>
                 {terminalPaletteName || "palette"}
               </span>

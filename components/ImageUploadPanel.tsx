@@ -23,6 +23,7 @@ interface ImageUploadPanelProps {
   isProcessing: boolean;
   canProcess: boolean;
   processFullResolution: boolean;
+  errorMessage: string | null;
   showAdvancedSettings: boolean;
   colorizationOptions: ColorizeOptions;
   validationResult: {
@@ -72,6 +73,7 @@ export function ImageUploadPanel({
   isProcessing,
   canProcess,
   processFullResolution,
+  errorMessage,
   showAdvancedSettings,
   colorizationOptions,
   validationResult,
@@ -87,10 +89,14 @@ export function ImageUploadPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedImageSize, setSelectedImageSize] = useState<{
+  const [measuredImage, setMeasuredImage] = useState<{
+    file: File;
     width: number;
     height: number;
   } | null>(null);
+  // Ignore a measurement that belongs to a previously selected file.
+  const selectedImageSize =
+    measuredImage?.file === selectedFile ? measuredImage : null;
 
   const handleDragEvent = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -121,15 +127,8 @@ export function ImageUploadPanel({
     handleDragEvent(e);
     setIsDragging(false);
 
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
-      const file = files[0];
-
-      // Validate that the file is an image
-      if (file.type.startsWith("image/")) {
-        onFileSelect(file);
-      }
-    }
+    // The controller validates the file and reports a problem to the user.
+    onFileSelect(e.dataTransfer.files?.[0] ?? null);
   };
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -138,7 +137,6 @@ export function ImageUploadPanel({
 
   useEffect(() => {
     if (!selectedFile) {
-      setSelectedImageSize(null);
       return;
     }
 
@@ -146,7 +144,8 @@ export function ImageUploadPanel({
     const image = new Image();
 
     image.onload = () => {
-      setSelectedImageSize({
+      setMeasuredImage({
+        file: selectedFile,
         width: image.naturalWidth || image.width,
         height: image.naturalHeight || image.height,
       });
@@ -154,7 +153,6 @@ export function ImageUploadPanel({
     };
 
     image.onerror = () => {
-      setSelectedImageSize(null);
       URL.revokeObjectURL(objectUrl);
     };
 
@@ -202,13 +200,13 @@ export function ImageUploadPanel({
   return (
     <div className="space-y-6 self-start">
       <div>
-        <span className="text-lg font-semibold text-slate-800 mb-3 block">
+        <h2 className="text-lg font-semibold text-slate-800 mb-3 block">
           Image Upload
-        </span>
+        </h2>
         <div className="space-y-4">
           <div
             ref={dropZoneRef}
-            className={`w-full h-16 border-2 border-dashed transition-all flex items-center gap-3 rounded-lg text-lg font-medium px-4 cursor-pointer ${
+            className={`w-full h-16 border-2 border-dashed transition-all flex items-center gap-3 rounded-lg text-lg font-medium px-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
               isDragging
                 ? "border-blue-500 bg-blue-50 text-blue-700"
                 : "border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-700"
@@ -221,10 +219,11 @@ export function ImageUploadPanel({
             tabIndex={0}
             role="button"
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ")
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
                 fileInputRef.current?.click();
+              }
             }}
-            style={{ outline: "none" }}
           >
             <Upload className="w-6 h-6 mr-3" />
             <span className="truncate flex-1 text-sm text-left">
@@ -246,6 +245,15 @@ export function ImageUploadPanel({
             className="hidden"
           />
         </div>
+
+        {errorMessage && (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            {errorMessage}
+          </p>
+        )}
 
         {shouldShowResizeNotice && selectedImageSize && processingSize && (
           <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-3">
@@ -314,7 +322,7 @@ export function ImageUploadPanel({
             <div className="space-y-3 pt-4 border-t border-slate-200 mt-3 animate-in fade-in">
               <div
                 className="bg-green-50 text-green-800 p-3 rounded-lg text-sm flex items-center gap-3"
-                role="alert"
+                role="status"
               >
                 <CheckCircle2 className="w-5 h-5 text-green-600" />
                 <span>Image successfully colorized.</span>
@@ -344,7 +352,7 @@ export function ImageUploadPanel({
         <div className="pt-4 mt-4 border-t border-slate-200">
           <div className="space-y-2">
             <div className="flex justify-between">
-              <label className="text-sm font-medium text-slate-700">
+              <label htmlFor="option-strength" className="text-sm font-medium text-slate-700">
                 Colorization Strength
               </label>
               <span className="text-sm text-slate-500">
@@ -356,7 +364,8 @@ export function ImageUploadPanel({
               min="0"
               max="1"
               step="0.1"
-              value={colorizationOptions.strength}
+              id="option-strength"
+                value={colorizationOptions.strength}
               onChange={(e) =>
                 onUpdateOption("strength", parseFloat(e.target.value))
               }
@@ -369,6 +378,7 @@ export function ImageUploadPanel({
         <div className="pt-4 border-slate-200">
           <button
             onClick={onToggleAdvancedSettings}
+            aria-expanded={showAdvancedSettings}
             className={`w-full flex items-center justify-center gap-2 px-4 py-2 border rounded-lg text-sm font-medium transition-colors ${
               showAdvancedSettings
                 ? "bg-slate-900 text-white border-slate-900"
@@ -398,8 +408,14 @@ export function ImageUploadPanel({
 
             {/* Processing Mode */}
             <div className="space-y-2">
-              <label className="text-sm text-slate-600">Mode</label>
-              <div className="grid grid-cols-3 rounded-lg border border-slate-200 bg-slate-100 p-1">
+              <span id="colorize-mode-label" className="text-sm text-slate-600">
+                Mode
+              </span>
+              <div
+                role="group"
+                aria-labelledby="colorize-mode-label"
+                className="grid grid-cols-3 rounded-lg border border-slate-200 bg-slate-100 p-1"
+              >
                 {colorizeModes.map((mode) => {
                   const isSelected =
                     (colorizationOptions.mode ?? "toneMap") === mode.value;
@@ -409,6 +425,7 @@ export function ImageUploadPanel({
                       key={mode.value}
                       type="button"
                       onClick={() => onUpdateOption("mode", mode.value)}
+                      aria-pressed={isSelected}
                       title={mode.title}
                       className={`min-h-9 rounded-md px-2 text-xs font-medium transition-colors ${
                         isSelected
@@ -426,7 +443,12 @@ export function ImageUploadPanel({
             {/* Saturation */}
             <div className="space-y-2">
               <div className="flex justify-between">
-                <label className="text-sm text-slate-600">Saturation</label>
+                <label
+                  htmlFor="option-saturation"
+                  className="text-sm text-slate-600"
+                >
+                  Saturation
+                </label>
                 <span className="text-sm text-slate-500">
                   {Math.round(colorizationOptions.saturation! * 100)}%
                 </span>
@@ -436,6 +458,7 @@ export function ImageUploadPanel({
                 min="0"
                 max="2"
                 step="0.1"
+                id="option-saturation"
                 value={colorizationOptions.saturation}
                 onChange={(e) =>
                   onUpdateOption("saturation", parseFloat(e.target.value))
@@ -447,7 +470,12 @@ export function ImageUploadPanel({
             {/* Contrast */}
             <div className="space-y-2">
               <div className="flex justify-between">
-                <label className="text-sm text-slate-600">Contrast</label>
+                <label
+                  htmlFor="option-contrast"
+                  className="text-sm text-slate-600"
+                >
+                  Contrast
+                </label>
                 <span className="text-sm text-slate-500">
                   {Math.round(colorizationOptions.contrast! * 100)}%
                 </span>
@@ -457,6 +485,7 @@ export function ImageUploadPanel({
                 min="0"
                 max="2"
                 step="0.1"
+                id="option-contrast"
                 value={colorizationOptions.contrast}
                 onChange={(e) =>
                   onUpdateOption("contrast", parseFloat(e.target.value))
@@ -468,7 +497,12 @@ export function ImageUploadPanel({
             {/* Brightness */}
             <div className="space-y-2">
               <div className="flex justify-between">
-                <label className="text-sm text-slate-600">Brightness</label>
+                <label
+                  htmlFor="option-brightness"
+                  className="text-sm text-slate-600"
+                >
+                  Brightness
+                </label>
                 <span className="text-sm text-slate-500">
                   {colorizationOptions.brightness! > 0 ? "+" : ""}
                   {colorizationOptions.brightness}
@@ -479,6 +513,7 @@ export function ImageUploadPanel({
                 min="-100"
                 max="100"
                 step="5"
+                id="option-brightness"
                 value={colorizationOptions.brightness}
                 onChange={(e) =>
                   onUpdateOption("brightness", parseInt(e.target.value))
@@ -490,9 +525,15 @@ export function ImageUploadPanel({
             {/* Preserve Edges Toggle */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-sm text-slate-600">Preserve Edges</label>
+                <label
+                  htmlFor="option-preserveEdges"
+                  className="text-sm text-slate-600"
+                >
+                  Preserve Edges
+                </label>
                 <input
                   type="checkbox"
+                  id="option-preserveEdges"
                   checked={colorizationOptions.preserveEdges}
                   onChange={(e) =>
                     onUpdateOption("preserveEdges", e.target.checked)

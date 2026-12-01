@@ -52,6 +52,7 @@ export const useWallriceController = () => {
   const processedWallpaperObjectUrlRef = useRef<string | null>(null);
   const processingInputVersionRef = useRef(0);
   const [processFullResolution, setProcessFullResolution] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [colorizationState, colorizationDispatch] = useReducer(
     colorizationReducer,
@@ -182,10 +183,18 @@ export const useWallriceController = () => {
   ]);
 
   const handleFileSelect = (file: File | null) => {
-    if (!file || !file.type.startsWith("image/")) {
+    if (!file) {
       return;
     }
 
+    if (!file.type.startsWith("image/")) {
+      setErrorMessage(
+        `"${file.name}" is not an image. Try a PNG, JPEG, or WebP file.`
+      );
+      return;
+    }
+
+    setErrorMessage(null);
     setProcessFullResolution(false);
     imageProcessingDispatch({ type: "SET_FILE", file });
     const previousProcessedUrl = processedWallpaperObjectUrlRef.current;
@@ -286,10 +295,20 @@ export const useWallriceController = () => {
 
     imageProcessingDispatch({ type: "SET_PROCESSING", isProcessing: true });
     colorizationDispatch({ type: "CLEAR_VALIDATION" });
+    setErrorMessage(null);
 
     try {
       const colorizer = new ImageColorizer(canvas);
-      const image = await colorizer.loadImage(selectedFile);
+      let image: HTMLImageElement;
+
+      try {
+        image = await colorizer.loadImage(selectedFile);
+      } catch {
+        setErrorMessage(
+          "This image could not be read. Your browser may not support the format; try a PNG, JPEG, or WebP file."
+        );
+        return;
+      }
 
       if (processingVersion !== processingInputVersionRef.current) {
         return;
@@ -345,6 +364,11 @@ export const useWallriceController = () => {
       }
 
       console.error("Error processing image:", error);
+      setErrorMessage(
+        processFullResolution
+          ? "Processing failed. The image may be too large for this browser at full resolution; try again with full resolution turned off."
+          : "Processing failed. The image may be too large for this browser."
+      );
     } finally {
       imageProcessingDispatch({ type: "SET_PROCESSING", isProcessing: false });
     }
@@ -374,6 +398,7 @@ export const useWallriceController = () => {
   };
 
   const startOver = () => {
+    setErrorMessage(null);
     setProcessFullResolution(false);
     const previousProcessedUrl = processedWallpaperObjectUrlRef.current;
     processedWallpaperObjectUrlRef.current = null;
@@ -416,6 +441,7 @@ export const useWallriceController = () => {
       colorizationOptions: colorizationState.options,
       validationResult: colorizationState.validationResult,
       processFullResolution,
+      errorMessage,
       onFileSelect: handleFileSelect,
       onProcessImage: processImage,
       onDownloadImage: downloadImage,

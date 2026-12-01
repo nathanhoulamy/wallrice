@@ -12,21 +12,31 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 
 - **Built-in Color Palettes**: Choose from themes like Catppuccin, Gruvbox, Dracula, and more.
 - **Custom Color Selection**: Select specific colors from palettes or add your own.
+- **Three Colorization Modes**: Tone Map, Palette Map, and Mood Match.
 - **Advanced Colorization Settings**: Fine-tune saturation, contrast, brightness, and edge preservation for precise results.
-- **Preview**: Visualize your colorized wallpaper in realistic device environments, including macOS and Linux styles.
-- **Terminal Simulation**: Interactive terminal window with syntax highlighting.
+- **Preview**: Visualize your colorized wallpaper on a macOS, Linux, or Windows 11 desktop.
+- **Before/After Comparison**: Toggle the original in the preview, or open the side-by-side detail view.
 - **UI Toggle**: Hide or show interface elements for clean previews.
+- **Private by Design**: Images are processed in the browser and never uploaded.
 
 ## How It Works
 
-WallRice uses a locally-executed image processing engine powered by the browser's Canvas API. The `imageColorizer.ts` utility handles all the heavy lifting, converting image colors using perceptually uniform Lab color space calculations. This ensures high-quality, accurate colorization without any cloud processing.
+WallRice uses a locally-executed image processing engine powered by the browser's Canvas API. The `imageColorizer.ts` utility handles all the heavy lifting, mapping image colors in the perceptually uniform OKLab/OKLCH color space. This keeps perceived lightness and chroma steady and requires no cloud processing.
+
+Three modes are available:
+
+- **Tone Map**: keeps the source lightness and maps tones through the palette.
+- **Palette Map**: softly blends each pixel toward the nearest selected palette colors.
+- **Mood Match**: remaps the image's lightness range into the palette's range.
+
+Images larger than 4096px on their longest side are resized for speed, with an option to process at full resolution.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 18+
-- npm, yarn, or pnpm
+- Node.js 20.9+
+- pnpm
 
 ### Installation
 
@@ -56,8 +66,8 @@ WallRice uses a locally-executed image processing engine powered by the browser'
 
 1.  **Upload an Image**: Click the upload area or drag and drop an image file.
 2.  **Choose a Color Palette**: Select from pre-built themes or define custom colors.
-3.  **Select Colors**: Pick specific colors from the palette (up to 8 colors).
-4.  **Adjust Colorization**: Use the strength slider and advanced settings to fine-tune your image.
+3.  **Select Colors**: Pick specific colors from the palette, and add custom ones if needed.
+4.  **Adjust Colorization**: Use the strength slider, mode, and advanced settings to fine-tune your image.
 5.  **Process Image**: Click "Colorize" to apply the selected colors.
 6.  **Preview**: View your colorized wallpaper in the preview.
 7.  **Download**: Save your creation as a PNG file.
@@ -73,13 +83,18 @@ WallRice uses a locally-executed image processing engine powered by the browser'
 - **Nord**
 - **Rosé Pine**
 - **Ayu Dark**
+- **Flexoki Light**
+- **Flexoki Dark**
 - **Gruvbox Material**
 - **Solarized Dark**
 - **One Dark**
+- **Kanagawa**
+
+Missing a palette? Add it to `lib/colorPalettes.ts` and open a pull request.
 
 ## Built With
 
-- **[Next.js 15](https://nextjs.org/)**: React framework with App Router.
+- **[Next.js 16](https://nextjs.org/)**: React framework with App Router.
 - **[React 19](https://react.dev/)**: UI library.
 - **[TypeScript](https://www.typescriptlang.org/)**: Type safety.
 - **[Tailwind CSS](https://tailwindcss.com/)**: Utility-first CSS framework.
