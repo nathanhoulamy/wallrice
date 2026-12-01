@@ -34,8 +34,6 @@ export const getConstrainedDimensions = (
 
 type Rgb = [number, number, number];
 type OklabColor = [number, number, number];
-type OklchColor = [number, number, number];
-type PaletteEntry = { oklab: OklabColor; oklch: OklchColor };
 type LightnessRange = { min: number; max: number };
 
 export type ColorizeMode = "toneMap" | "paletteMap" | "moodMatch";
@@ -180,49 +178,36 @@ const oklabToSrgb = (L: number, a: number, b: number) => {
   }
 };
 
-const oklabToOklch = ([L, a, b]: OklabColor): OklchColor => {
-  const hue = (Math.atan2(b, a) * 180) / Math.PI;
-
-  return [L, Math.sqrt(a * a + b * b), hue < 0 ? hue + 360 : hue];
-};
-
-const interpolateHue = (startHue: number, endHue: number, amount: number) => {
-  const delta = ((((endHue - startHue) % 360) + 540) % 360) - 180;
-
-  return (((startHue + delta * amount) % 360) + 360) % 360;
-};
-
 // Palette entries sorted from darkest to lightest.
-const createPalette = (selectedColors: string[]): PaletteEntry[] =>
+const createPalette = (selectedColors: string[]): OklabColor[] =>
   selectedColors
-    .map((hex) => {
-      const oklab = rgbToOklab(...hexToRgb(hex));
+    .map((hex) => rgbToOklab(...hexToRgb(hex)))
+    .sort((a, b) => a[0] - b[0]);
 
-      return { oklab, oklch: oklabToOklch(oklab) };
-    })
-    .sort((a, b) => a.oklch[0] - b.oklch[0]);
-
-// Chroma and hue come from the palette stops around this lightness; the
-// lightness itself is kept.
-const mapByTone = (lightness: number, palette: PaletteEntry[]): OklchColor => {
+// The palette as a gradient over lightness: the color for a lightness is
+// the straight OKLab blend of the two palette stops around it, with the
+// lightness itself kept. Blending in OKLab (not around the hue wheel) means
+// every in-between color lies between two palette colors, so no hue shows
+// up that the palette does not contain.
+const mapByTone = (lightness: number, palette: OklabColor[]): OklabColor => {
   if (palette.length === 1) {
-    const [targetL, targetChroma, targetHue] = palette[0].oklch;
-    const lightnessRatio = Math.min(lightness / Math.max(targetL, 0.01), 1);
+    const [targetL, targetA, targetB] = palette[0];
+    const ratio = Math.min(lightness / Math.max(targetL, 0.01), 1);
 
-    return [lightness, targetChroma * lightnessRatio, targetHue];
+    return [lightness, targetA * ratio, targetB * ratio];
   }
 
   const clampedLightness = clamp(
     lightness,
-    palette[0].oklch[0],
-    palette[palette.length - 1].oklch[0]
+    palette[0][0],
+    palette[palette.length - 1][0]
   );
-  let lower = palette[0].oklch;
-  let upper = palette[1].oklch;
+  let lower = palette[0];
+  let upper = palette[1];
 
   for (let j = 0; j < palette.length - 1; j++) {
-    lower = palette[j].oklch;
-    upper = palette[j + 1].oklch;
+    lower = palette[j];
+    upper = palette[j + 1];
 
     if (clampedLightness <= upper[0]) break;
   }
@@ -233,7 +218,7 @@ const mapByTone = (lightness: number, palette: PaletteEntry[]): OklchColor => {
   return [
     lightness,
     lower[1] + (upper[1] - lower[1]) * amount,
-    interpolateHue(lower[2], upper[2], amount),
+    lower[2] + (upper[2] - lower[2]) * amount,
   ];
 };
 
@@ -354,8 +339,8 @@ export const colorize = async (
 
   if (mode !== "paletteMap") {
     const sourceRange = mode === "moodMatch" ? getLightnessRange(src) : null;
-    const paletteMin = palette[0].oklch[0];
-    const paletteMax = palette[palette.length - 1].oklch[0];
+    const paletteMin = palette[0][0];
+    const paletteMax = palette[palette.length - 1][0];
 
     lut = new Uint8ClampedArray(LUT_SIZE * 3);
 
@@ -372,17 +357,14 @@ export const colorize = async (
         lightness = paletteMin + (paletteMax - paletteMin) * amount;
       }
 
-      const [L, chroma, hue] = mapByTone(lightness, palette);
-      const hueRadians = (hue * Math.PI) / 180;
-
-      finish(L, chroma * Math.cos(hueRadians), chroma * Math.sin(hueRadians));
+      finish(...mapByTone(lightness, palette));
       lut.set(rgb, step * 3);
     }
   }
 
-  const paletteL = palette.map(({ oklab }) => oklab[0]);
-  const paletteA = palette.map(({ oklab }) => oklab[1]);
-  const paletteB = palette.map(({ oklab }) => oklab[2]);
+  const paletteL = palette.map((color) => color[0]);
+  const paletteA = palette.map((color) => color[1]);
+  const paletteB = palette.map((color) => color[2]);
 
   await forEachRow(0, height, shouldAbort, (y) => {
     for (let x = 0; x < width; x++) {
