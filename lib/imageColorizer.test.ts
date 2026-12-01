@@ -43,7 +43,7 @@ const run = (colors: string[], options = {}) =>
 const luma = (d: Uint8ClampedArray, i: number) =>
   0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
 
-for (const mode of ["toneMap", "paletteMap", "moodMatch"] as const) {
+for (const mode of ["toneMap", "paletteMap", "poster"] as const) {
   test(`${mode}: strength 0 returns the original`, async () => {
     const out = await run(["#1e1e2e", "#cba6f7"], { mode, strength: 0 });
     assert.deepEqual([...out.data], [...source.data]);
@@ -135,4 +135,14 @@ test("palette data is well formed", () => {
       assert.equal(colorPalettes[key].variant !== "", keys.length > 1, name);
     }
   }
+});
+
+test("poster outputs only the selected colors", async () => {
+  const colors = ["#1e1e2e", "#cba6f7", "#f38ba8", "#cdd6f4"];
+  const out = await run(colors, { mode: "poster" });
+  const hex = (i: number) =>
+    "#" + [...out.data.slice(i, i + 3)].map((v) => v.toString(16).padStart(2, "0")).join("");
+  for (const i of [0, 4, 8]) assert.ok(colors.includes(hex(i)), hex(i));
+  // The red pixel lands on the palette's red.
+  assert.equal(hex(0), "#f38ba8");
 });

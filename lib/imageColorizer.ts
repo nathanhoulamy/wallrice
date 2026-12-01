@@ -3,7 +3,6 @@
 
 const PROCESSING_TIME_BUDGET_MS = 12;
 const YIELD_CHECK_ROW_INTERVAL = 8;
-const RANGE_SAMPLE_COUNT = 50000;
 // Tone Map and Mood Match output depends only on source lightness, so the
 // whole color pipeline is precomputed per lightness step.
 const LUT_SIZE = 4096;
@@ -45,9 +44,8 @@ export const getConstrainedDimensions = (
 
 type Rgb = [number, number, number];
 type OklabColor = [number, number, number];
-type LightnessRange = { min: number; max: number };
 
-export type ColorizeMode = "toneMap" | "paletteMap" | "moodMatch";
+export type ColorizeMode = "toneMap" | "paletteMap" | "poster";
 
 export interface ColorizeOptions {
   mode: ColorizeMode;
@@ -58,7 +56,7 @@ export interface ColorizeOptions {
 }
 
 export const DEFAULT_COLORIZE_OPTIONS: ColorizeOptions = {
-  mode: "paletteMap",
+  mode: "toneMap",
   strength: 1,
   saturation: 1,
   contrast: 1,
@@ -215,27 +213,6 @@ const mapByTone = (lightness: number, palette: OklabColor[]): OklabColor => {
   return [lightness, a / total, b / total];
 };
 
-const getLightnessRange = (data: Uint8ClampedArray): LightnessRange => {
-  const pixelStep = Math.max(
-    1,
-    Math.ceil(data.length / 4 / RANGE_SAMPLE_COUNT)
-  );
-  let min = 1;
-  let max = 0;
-
-  for (let i = 0; i < data.length; i += pixelStep * 4) {
-    if (data[i + 3] === 0) continue;
-
-    const [lightness] = rgbToOklab(data[i], data[i + 1], data[i + 2]);
-    min = Math.min(min, lightness);
-    max = Math.max(max, lightness);
-  }
-
-  return max <= min ? { min: 0, max: 1 } : { min, max };
-};
-
-// Give the browser a turn (input, paint, timers) without waiting a full
-// frame the way requestAnimationFrame would.
 const yieldToBrowser = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -283,11 +260,8 @@ export const colorize = async (
   const palette = createPalette(selectedColors);
   const brightnessOffset = (brightness / 100) * 255;
 
-  // Everything after the palette mapping: saturation, gamut, contrast,
-  // brightness. Leaves the result in `rgb`.
-  const finish = (L: number, a: number, b: number) => {
-    oklabToSrgb(L, a * saturation, b * saturation);
-
+  // Contrast and brightness, applied to the color in `rgb`.
+  const adjust = () => {
     for (let c = 0; c < 3; c++) {
       rgb[c] = clamp(
         (rgb[c] - 128) * contrast + 128 + brightnessOffset,
@@ -297,40 +271,36 @@ export const colorize = async (
     }
   };
 
+  // Everything after the palette mapping: saturation, gamut, contrast,
+  // brightness. Leaves the result in `rgb`.
+  const finish = (L: number, a: number, b: number) => {
+    oklabToSrgb(L, a * saturation, b * saturation);
+    adjust();
+  };
+
   let lut: Uint8ClampedArray | null = null;
 
-  if (mode !== "paletteMap") {
-    const sourceRange = mode === "moodMatch" ? getLightnessRange(src) : null;
-    const paletteMin = palette[0][0];
-    const paletteMax = palette[palette.length - 1][0];
-
+  if (mode === "toneMap") {
     lut = new Uint8ClampedArray(LUT_SIZE * 3);
 
     for (let step = 0; step < LUT_SIZE; step++) {
-      let lightness = step / (LUT_SIZE - 1);
-
-      if (sourceRange) {
-        // Mood Match: squeeze the image's lightness range into the palette's.
-        const amount = clamp(
-          (lightness - sourceRange.min) / (sourceRange.max - sourceRange.min),
-          0,
-          1
-        );
-        lightness = paletteMin + (paletteMax - paletteMin) * amount;
-      }
-
-      finish(...mapByTone(lightness, palette));
+      finish(...mapByTone(step / (LUT_SIZE - 1), palette));
       lut.set(rgb, step * 3);
     }
   }
 
-  // Palette Map: move each pixel toward the palette colors nearest to it,
-  // weighted by perceptual distance. The mapping is
-  // precomputed on a grid over sRGB and read back with trilinear
-  // interpolation, so its cost does not grow with the palette size.
+  // Palette Map and Poster both depend on the pixel's own color, so they
+  // are precomputed on a grid over sRGB; the cost does not grow with the
+  // palette size. Palette Map blends toward nearby palette colors, weighted
+  // by perceptual distance, and is read back with trilinear interpolation.
+  // Poster takes the single nearest palette color and is read back from the
+  // nearest node, so every pixel is exactly one of the selected colors.
+  const isPoster = mode === "poster";
+  const posterRgb = selectedColors.map(hexToRgb);
+  const posterLab = posterRgb.map((color) => rgbToOklab(...color));
   let grid: Float32Array | null = null;
   // Strength is applied after the lookup, so it is not part of the key.
-  const gridKey = [selectedColors, saturation, contrast, brightness].join();
+  const gridKey = [mode, selectedColors, saturation, contrast, brightness].join();
 
   if (!lut && lastGrid?.key === gridKey) {
     grid = lastGrid.grid;
@@ -347,6 +317,35 @@ export const colorize = async (
             gi * GRID_STEP,
             bi * GRID_STEP
           );
+          if (isPoster) {
+            let nearest = 0;
+            let nearestDistance = Infinity;
+
+            for (let c = 0; c < posterLab.length; c++) {
+              const distance =
+                (L - posterLab[c][0]) ** 2 +
+                (a - posterLab[c][1]) ** 2 +
+                (b - posterLab[c][2]) ** 2;
+
+              if (distance < nearestDistance) {
+                nearest = c;
+                nearestDistance = distance;
+              }
+            }
+
+            if (saturation === 1) {
+              // Use the selected hex as is, so the output color is exact.
+              rgb.set(posterRgb[nearest]);
+              adjust();
+            } else {
+              finish(...posterLab[nearest]);
+            }
+
+            grid.set(rgb, offset);
+            offset += 3;
+            continue;
+          }
+
           let totalWeight = 0;
           let weightedA = 0;
           let weightedB = 0;
@@ -421,6 +420,16 @@ export const colorize = async (
         newR = lut[step];
         newG = lut[step + 1];
         newB = lut[step + 2];
+      } else if (isPoster) {
+        const node =
+          ((Math.round(r / GRID_STEP) * GRID_SIZE + Math.round(g / GRID_STEP)) *
+            GRID_SIZE +
+            Math.round(b / GRID_STEP)) *
+          3;
+
+        newR = grid![node];
+        newG = grid![node + 1];
+        newB = grid![node + 2];
       } else {
         // Trilinear interpolation between the eight surrounding grid nodes.
         const table = grid!;

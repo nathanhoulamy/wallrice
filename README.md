@@ -13,7 +13,7 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 - **Live Preview**: Every change shows up right away on a macOS, Linux, or Windows 11 desktop mock. A sample wallpaper is recolored before you upload anything.
 - **Full Color Palettes**: 14 themes and 33 variants, each with its complete official palette (Catppuccin Mocha has all 26 colors, for example). The page itself takes on the selected palette.
 - **Custom Color Selection**: Select specific colors from palettes or add your own.
-- **Three Colorization Modes**: Palette Map, Tone Map, and Mood Match, each shown as a live thumbnail of your wallpaper.
+- **Three Colorization Modes**: Tone Map, Palette Map, and Poster, each shown as a live thumbnail of your wallpaper.
 - **Before/After Comparison**: Drag a divider across the preview to compare with the original.
 - **Adjustments**: Strength, saturation, contrast, and brightness.
 - **PNG or JPEG Export**: Rendered at full size when you download.
@@ -25,9 +25,9 @@ WallRice uses a locally-executed image processing engine powered by the browser'
 
 Three modes are available:
 
-- **Palette Map** (default): moves each area toward the theme color nearest to it, in both hue and lightness, so shadows take on the theme's background tone.
-- **Tone Map**: treats the selected colors as a smooth gradient from dark to light and picks each color by lightness. Bolder, like a duotone.
-- **Mood Match**: Tone Map, with the image's lightness range remapped into the palette's range.
+- **Tone Map** (default): brightness picks the color. The selected colors form a smooth gradient from dark to light, giving a duotone-style wash.
+- **Palette Map**: each area drifts toward the theme color nearest to it. The gentlest option; the photo stays photographic.
+- **Poster**: every pixel becomes exactly one of the selected colors. Flat and graphic.
 
 The live preview runs on a downscaled copy of the image; the full-size render happens on download. Images larger than 4096px on their longest side are resized on export, with an option to keep the full resolution.
 

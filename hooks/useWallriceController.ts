@@ -216,7 +216,7 @@ export const useWallriceController = () => {
     (async () => {
       const thumbnails: Partial<Record<ColorizeMode, string>> = {};
 
-      for (const mode of ["paletteMap", "toneMap", "moodMatch"] as const) {
+      for (const mode of ["toneMap", "paletteMap", "poster"] as const) {
         const result = await colorize(image.thumbnail, activeColors, {
           mode,
           strength,

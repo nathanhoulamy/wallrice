@@ -11,19 +11,19 @@ interface ModePickerProps {
 const modes: Array<{ value: ColorizeMode; label: string; description: string }> =
   [
     {
-      value: "paletteMap",
-      label: "Palette Map",
-      description: "Each area moves toward its nearest theme color.",
-    },
-    {
       value: "toneMap",
       label: "Tone Map",
-      description: "Lightness picks the color. Bolder, like a duotone.",
+      description: "Brightness picks the color. A smooth duotone wash.",
     },
     {
-      value: "moodMatch",
-      label: "Mood Match",
-      description: "Tone Map, kept within the palette's light and dark.",
+      value: "paletteMap",
+      label: "Palette Map",
+      description: "Each area drifts toward its nearest theme color. Gentle.",
+    },
+    {
+      value: "poster",
+      label: "Poster",
+      description: "Every pixel becomes one exact theme color. Flat, graphic.",
     },
   ];
 
