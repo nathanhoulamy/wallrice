@@ -25,7 +25,8 @@ import {
 } from "../lib/imageColorizer";
 import { colorSelectionReducer, type OSMode } from "../lib/reducers";
 
-const DEFAULT_WALLPAPER = "/wallpaper.png";
+// Photo by Andrew Ridley on Unsplash (https://unsplash.com/photos/Kt5hRENuotI).
+const DEFAULT_WALLPAPER = "/wallpaper.jpg";
 const DEFAULT_PALETTE = "catppuccin";
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/;
 const MOBILE_QUERY = "(max-width: 767px)";
@@ -33,11 +34,10 @@ const MOBILE_QUERY = "(max-width: 767px)";
 const READ_ERROR =
   "This image could not be read. Your browser may not support the format; try a PNG, JPEG, or WebP file.";
 
-const getDefaultPaletteColors = (paletteName: string) => {
-  const { background, primary, foreground } = colorPalettes[paletteName].colors;
-
-  return [background, primary, foreground];
-};
+// Every palette color starts selected: Palette Map needs the whole palette
+// to find a close match for each area of the image.
+const getDefaultPaletteColors = (paletteName: string) =>
+  Object.values(colorPalettes[paletteName].colors);
 
 const subscribeToMobileQuery = (onChange: () => void) => {
   const query = window.matchMedia(MOBILE_QUERY);
@@ -123,7 +123,7 @@ export const useWallriceController = () => {
       .then((blob) => {
         if (!cancelled) {
           setSampleFile(
-            new File([blob], "wallrice-sample.png", { type: blob.type })
+            new File([blob], "wallrice-sample.jpg", { type: blob.type })
           );
         }
       })

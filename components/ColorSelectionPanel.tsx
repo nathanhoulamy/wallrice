@@ -138,7 +138,7 @@ export function ColorSelectionPanel({
             <button
               onClick={onResetColors}
               className={textButtonClass}
-              title="Back to the default three and clear custom colors"
+              title="Select every palette color and clear custom colors"
             >
               Reset
             </button>

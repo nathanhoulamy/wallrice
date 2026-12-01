@@ -90,7 +90,7 @@ export const MacOSTerminal: React.FC<MacOSTerminalProps> = ({
               <span style={{ color: terminalPalette.primary }}>$</span>{" "}
               <span style={{ color: terminalPalette.primary }}>open</span>{" "}
               <span style={{ color: terminalPalette.accent }}>
-                wallpaper.png
+                wallpaper.jpg
               </span>
             </div>
             <div>

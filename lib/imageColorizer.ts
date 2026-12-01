@@ -51,7 +51,7 @@ export interface ColorizeOptions {
 }
 
 export const DEFAULT_COLORIZE_OPTIONS: ColorizeOptions = {
-  mode: "toneMap",
+  mode: "paletteMap",
   strength: 1,
   saturation: 1,
   contrast: 1,
