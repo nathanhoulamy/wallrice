@@ -107,10 +107,14 @@ test("palette data is well formed", () => {
     for (const color of [...swatches, ...Object.values(palette.colors)]) {
       assert.match(color, hex, key);
     }
-    // "Core" is a subset of "All".
+    // Roles are part of the core selection, which is part of the palette.
     for (const [role, color] of Object.entries(palette.colors)) {
-      assert.ok(swatches.includes(color), `${key}: ${role} is not a swatch`);
+      assert.ok(palette.core.includes(color), `${key}: ${role} is not core`);
     }
+    for (const color of palette.core) {
+      assert.ok(swatches.includes(color), `${key}: ${color} is not a swatch`);
+    }
+    assert.ok(palette.core.length >= 8 && palette.core.length <= 12, key);
   }
 
   // Only themes with several variants need variant names.

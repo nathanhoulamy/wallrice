@@ -18,7 +18,7 @@ const modes: Array<{ value: ColorizeMode; label: string; description: string }> 
     {
       value: "toneMap",
       label: "Tone Map",
-      description: "Lightness picks the color. Best with a few colors.",
+      description: "Lightness picks the color. Best with two or three colors.",
     },
     {
       value: "moodMatch",

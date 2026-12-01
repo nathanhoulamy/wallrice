@@ -32,8 +32,6 @@ const MOBILE_QUERY = "(max-width: 767px)";
 const READ_ERROR =
   "This image could not be read. Your browser may not support the format; try a PNG, JPEG, or WebP file.";
 
-// Every palette color starts selected: Palette Map needs the whole palette
-// to find a close match for each area of the image.
 const getAllPaletteColors = (paletteName: string) => [
   ...new Set(Object.values(colorPalettes[paletteName].swatches)),
 ];
@@ -86,7 +84,7 @@ export const useWallriceController = () => {
 
   const [colors, dispatchColors] = useReducer(colorSelectionReducer, {
     selectedPalette: DEFAULT_PALETTE,
-    activeColors: getAllPaletteColors(DEFAULT_PALETTE),
+    activeColors: colorPalettes[DEFAULT_PALETTE].core,
     customColors: [],
     customColorInput: "#ffffff",
     showCustomColorInput: false,
@@ -382,7 +380,7 @@ export const useWallriceController = () => {
         dispatchColors({
           type: "SET_PALETTE",
           palette,
-          defaultColors: getAllPaletteColors(palette),
+          defaultColors: colorPalettes[palette].core,
         }),
       onColorSelection: (color: string) =>
         dispatchColors({ type: "TOGGLE_COLOR", color }),
@@ -397,13 +395,10 @@ export const useWallriceController = () => {
         dispatchColors({ type: "SET_CUSTOM_COLOR_INPUT", input }),
       onToggleCustomColorInput: () =>
         dispatchColors({ type: "TOGGLE_CUSTOM_COLOR_INPUT" }),
-      // The six role colors: enough for a clean Tone Map.
       onSelectCoreColors: () =>
         dispatchColors({
           type: "SELECT_COLORS",
-          colors: [
-            ...new Set(Object.values(colorPalettes[selectedPalette].colors)),
-          ],
+          colors: colorPalettes[selectedPalette].core,
         }),
       onSelectAllColors: () =>
         dispatchColors({

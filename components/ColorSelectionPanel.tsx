@@ -168,15 +168,19 @@ export function ColorSelectionPanel({
             </span>
           </h2>
           <div className="flex gap-3">
-            <button onClick={onSelectAllColors} className={textButtonClass}>
-              All
-            </button>
             <button
               onClick={onSelectCoreColors}
               className={textButtonClass}
-              title="Only the six main colors. Works well with Tone Map."
+              title="Background, text, and one of each hue"
             >
               Core
+            </button>
+            <button
+              onClick={onSelectAllColors}
+              className={textButtonClass}
+              title="Every color in the palette"
+            >
+              All
             </button>
           </div>
         </div>
