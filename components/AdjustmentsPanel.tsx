@@ -1,36 +1,16 @@
 import type React from "react";
 import { ChevronDown } from "lucide-react";
-import type { ColorizeMode, ColorizeOptions } from "../lib/imageColorizer";
+import type { ColorizeOptions } from "../lib/imageColorizer";
+import { ModePicker } from "./ModePicker";
 
 interface AdjustmentsPanelProps {
+  modePickerProps: React.ComponentProps<typeof ModePicker>;
   options: ColorizeOptions;
   showAdvancedSettings: boolean;
   onToggleAdvancedSettings: () => void;
   onUpdateOptions: (changes: Partial<ColorizeOptions>) => void;
   onResetOptions: () => void;
 }
-
-const colorizeModes: Array<{
-  value: ColorizeMode;
-  label: string;
-  description: string;
-}> = [
-  {
-    value: "toneMap",
-    label: "Tone Map",
-    description: "Keeps the image's lightness and maps tones through the palette.",
-  },
-  {
-    value: "paletteMap",
-    label: "Palette Map",
-    description: "Softly blends each area toward the nearest selected colors.",
-  },
-  {
-    value: "moodMatch",
-    label: "Mood Match",
-    description: "Remaps the image's lightness range into the palette's range.",
-  },
-];
 
 function Slider({
   id,
@@ -59,41 +39,19 @@ function Slider({
 }
 
 export function AdjustmentsPanel({
+  modePickerProps,
   options,
   showAdvancedSettings,
   onToggleAdvancedSettings,
   onUpdateOptions,
   onResetOptions,
 }: AdjustmentsPanelProps) {
-  const selectedMode = colorizeModes.find((mode) => mode.value === options.mode);
-
   return (
     <section className="space-y-5 py-5">
-      <div>
-        <h2 id="colorize-mode-label" className="mb-3 text-sm font-semibold">
-          Mode
-        </h2>
-        <div
-          role="group"
-          aria-labelledby="colorize-mode-label"
-          className="grid grid-cols-3 rounded-md border border-line p-0.5"
-        >
-          {colorizeModes.map((mode) => (
-            <button
-              key={mode.value}
-              onClick={() => onUpdateOptions({ mode: mode.value })}
-              aria-pressed={options.mode === mode.value}
-              className={`h-8 rounded text-xs font-medium transition-colors ${
-                options.mode === mode.value
-                  ? "bg-fg text-bg"
-                  : "text-muted hover:text-fg"
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-muted">{selectedMode?.description}</p>
+      {/* On large screens the mode picker sits under the preview instead. */}
+      <div className="lg:hidden">
+        <h2 className="mb-3 text-sm font-semibold">Mode</h2>
+        <ModePicker {...modePickerProps} />
       </div>
 
       <Slider
@@ -173,7 +131,7 @@ export function AdjustmentsPanel({
               <span>
                 Preserve edges
                 <span className="block text-xs text-muted">
-                  Reduces color bleeding across object boundaries.
+                  Keeps some of the original color along edges and fine detail.
                 </span>
               </span>
             </label>

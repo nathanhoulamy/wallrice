@@ -11,6 +11,7 @@ const LUT_SIZE = 4096;
 
 export const MAX_PROCESSING_DIMENSION = 4096;
 export const PREVIEW_DIMENSION = 1280;
+export const THUMBNAIL_DIMENSION = 320;
 
 export const getConstrainedDimensions = (
   width: number,
@@ -44,7 +45,9 @@ export interface ColorizeOptions {
   saturation: number; // 0-2, chroma multiplier (1 = no change)
   contrast: number; // 0-2, contrast multiplier (1 = no change)
   brightness: number; // -100 to 100
-  preserveEdges: boolean; // halve the strength on detected edges
+  // Keep half of the original color along detected edges. A stylistic
+  // choice: it trades palette accuracy for some of the source color.
+  preserveEdges: boolean;
 }
 
 export const DEFAULT_COLORIZE_OPTIONS: ColorizeOptions = {
@@ -53,7 +56,7 @@ export const DEFAULT_COLORIZE_OPTIONS: ColorizeOptions = {
   saturation: 1,
   contrast: 1,
   brightness: 0,
-  preserveEdges: true,
+  preserveEdges: false,
 };
 
 interface ProcessingOptions {
@@ -475,17 +478,30 @@ export const drawToImageData = (
   return context.getImageData(0, 0, width, height);
 };
 
-export const imageDataToBlob = (imageData: ImageData): Promise<Blob> => {
+export type ExportFormat = "png" | "jpeg";
+
+const toCanvas = (imageData: ImageData) => {
   const canvas = document.createElement("canvas");
   canvas.width = imageData.width;
   canvas.height = imageData.height;
   canvas.getContext("2d")?.putImageData(imageData, 0, 0);
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
+  return canvas;
+};
+
+export const imageDataToBlob = (
+  imageData: ImageData,
+  format: ExportFormat = "png"
+): Promise<Blob> =>
+  new Promise((resolve, reject) => {
+    toCanvas(imageData).toBlob(
       (blob) =>
         blob ? resolve(blob) : reject(new Error("Failed to export image.")),
-      "image/png"
+      `image/${format}`,
+      0.95 // JPEG quality; ignored for PNG
     );
   });
-};
+
+// For small thumbnails only: a data URL needs no cleanup.
+export const imageDataToDataUrl = (imageData: ImageData) =>
+  toCanvas(imageData).toDataURL("image/jpeg", 0.85);

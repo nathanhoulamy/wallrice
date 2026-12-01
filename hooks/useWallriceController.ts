@@ -13,11 +13,15 @@ import {
   detectEdges,
   drawToImageData,
   imageDataToBlob,
+  imageDataToDataUrl,
   DEFAULT_COLORIZE_OPTIONS,
   MAX_PROCESSING_DIMENSION,
   PREVIEW_DIMENSION,
+  THUMBNAIL_DIMENSION,
   ProcessingAbortedError,
+  type ColorizeMode,
   type ColorizeOptions,
+  type ExportFormat,
 } from "../lib/imageColorizer";
 import { colorSelectionReducer, type OSMode } from "../lib/reducers";
 
@@ -49,6 +53,7 @@ interface LoadedImage {
   url: string;
   image: HTMLImageElement;
   preview: ImageData;
+  thumbnail: ImageData;
 }
 
 // Edge masks are reused across re-renders of the same preview pixels.
@@ -72,6 +77,10 @@ export const useWallriceController = () => {
   const [userFile, setUserFile] = useState<File | null>(null);
   const file = userFile ?? sampleFile;
   const [compare, setCompare] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("png");
+  const [modeThumbnails, setModeThumbnails] = useState<
+    Partial<Record<ColorizeMode, string>>
+  >({});
   const [loaded, setLoaded] = useState<LoadedImage | null>(null);
   const [rendered, setRendered] = useState<{
     source: LoadedImage;
@@ -146,6 +155,7 @@ export const useWallriceController = () => {
           url,
           image: element,
           preview: drawToImageData(element, PREVIEW_DIMENSION),
+          thumbnail: drawToImageData(element, THUMBNAIL_DIMENSION),
         });
       })
       .catch(() => {
@@ -211,6 +221,39 @@ export const useWallriceController = () => {
     })();
   }, [image, activeColors, options]);
 
+  // A small render of the wallpaper in each mode, for the mode picker.
+  const { strength, saturation, contrast, brightness } = options;
+
+  useEffect(() => {
+    if (!image || activeColors.length === 0) return;
+
+    let cancelled = false;
+
+    (async () => {
+      const thumbnails: Partial<Record<ColorizeMode, string>> = {};
+
+      for (const mode of ["toneMap", "paletteMap", "moodMatch"] as const) {
+        // ponytail: thumbnails ignore Preserve Edges; at this size the
+        // difference is not visible.
+        const result = await colorize(image.thumbnail, activeColors, {
+          mode,
+          strength,
+          saturation,
+          contrast,
+          brightness,
+          preserveEdges: false,
+        });
+        thumbnails[mode] = imageDataToDataUrl(result);
+      }
+
+      if (!cancelled) setModeThumbnails(thumbnails);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [image, activeColors, strength, saturation, contrast, brightness]);
+
   // Release a preview URL shortly after it has been replaced.
   useEffect(() => {
     if (!rendered) return;
@@ -255,11 +298,15 @@ export const useWallriceController = () => {
       );
       const edges = options.preserveEdges ? await detectEdges(source) : null;
       const result = await colorize(source, activeColors, options, { edges });
-      const url = URL.createObjectURL(await imageDataToBlob(result));
+      const url = URL.createObjectURL(
+        await imageDataToBlob(result, exportFormat)
+      );
       const link = document.createElement("a");
 
       link.href = url;
-      link.download = `${image.file.name.replace(/\.[^/.]+$/, "")}-colorized.png`;
+      link.download = `${image.file.name.replace(/\.[^/.]+$/, "")}-colorized.${
+        exportFormat === "jpeg" ? "jpg" : "png"
+      }`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
@@ -304,6 +351,8 @@ export const useWallriceController = () => {
       onOSChange: setOsMode,
       onToggleDesktopUi: () => setDesktopUiHidden((hidden) => !hidden),
       onToggleCompare: () => setCompare((on) => !on),
+      exportFormat,
+      onExportFormatChange: setExportFormat,
       onDownload: downloadImage,
     },
     uploadPanelProps: {
@@ -320,6 +369,12 @@ export const useWallriceController = () => {
       onFileSelect: selectFile,
       onRemove: startOver,
       onFullResolutionChange: setFullResolution,
+    },
+    modePickerProps: {
+      mode: options.mode,
+      thumbnails: modeThumbnails,
+      onChange: (mode: ColorizeMode) =>
+        setOptions((current) => ({ ...current, mode })),
     },
     adjustmentsPanelProps: {
       options,

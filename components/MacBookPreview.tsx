@@ -56,7 +56,7 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
 
   return (
     // Never taller than the viewport, so the controls beside it stay in view.
-    <div className="relative mx-auto w-full lg:max-w-[calc((100vh-15rem)*16/9)]">
+    <div className="relative mx-auto w-full lg:max-w-[calc((100vh-26rem)*16/9)]">
       {/* MacBook Frame */}
       <div className="relative bg-gradient-to-b from-gray-300 to-gray-400 rounded-t-xl p-1 shadow-2xl">
         {/* Screen Bezel */}

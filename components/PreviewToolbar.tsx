@@ -1,4 +1,5 @@
 import { Columns2, Download, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import type { ExportFormat } from "../lib/imageColorizer";
 import type { OSMode } from "../lib/reducers";
 
 interface PreviewToolbarProps {
@@ -7,6 +8,8 @@ interface PreviewToolbarProps {
   compare: boolean;
   canDownload: boolean;
   isExporting: boolean;
+  exportFormat: ExportFormat;
+  onExportFormatChange: (format: ExportFormat) => void;
   onOSChange: (osMode: OSMode) => void;
   onToggleDesktopUi: () => void;
   onToggleCompare: () => void;
@@ -32,6 +35,8 @@ export function PreviewToolbar({
   compare,
   canDownload,
   isExporting,
+  exportFormat,
+  onExportFormatChange,
   onOSChange,
   onToggleDesktopUi,
   onToggleCompare,
@@ -82,10 +87,19 @@ export function PreviewToolbar({
         Compare
       </button>
 
+      <select
+        aria-label="Download format"
+        value={exportFormat}
+        onChange={(e) => onExportFormatChange(e.target.value as ExportFormat)}
+        className="ml-auto h-9 rounded-md border border-line bg-bg px-2 text-sm text-fg"
+      >
+        <option value="png">PNG</option>
+        <option value="jpeg">JPEG</option>
+      </select>
       <button
         onClick={onDownload}
         disabled={!canDownload}
-        className="ml-auto flex h-9 items-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex h-9 items-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {isExporting ? (
           <>

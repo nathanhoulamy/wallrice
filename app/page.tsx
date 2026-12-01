@@ -8,6 +8,7 @@ import { PreviewToolbar } from "../components/PreviewToolbar";
 import { ImageUploadPanel } from "../components/ImageUploadPanel";
 import { ColorSelectionPanel } from "../components/ColorSelectionPanel";
 import { AdjustmentsPanel } from "../components/AdjustmentsPanel";
+import { ModePicker } from "../components/ModePicker";
 import { Footer } from "../components/Footer";
 import { useWallriceController } from "../hooks/useWallriceController";
 import { colorPalettes, inkOn } from "../lib/colorPalettes";
@@ -41,6 +42,7 @@ export default function WallRice() {
     uploadPanelProps,
     colorSelectionPanelProps,
     adjustmentsPanelProps,
+    modePickerProps,
   } = useWallriceController();
 
   return (
@@ -54,11 +56,15 @@ export default function WallRice() {
         <div className="sticky top-0 z-30 border-b border-line bg-bg px-4 py-4 lg:self-start lg:border-b-0 lg:px-10 lg:py-8">
           <MacBookPreview {...previewProps} />
           <PreviewToolbar {...toolbarProps} />
+          <ModePicker {...modePickerProps} className="mt-4 hidden lg:grid" />
         </div>
         <aside className="divide-y divide-line px-4 lg:border-l lg:border-line lg:px-8">
           <ImageUploadPanel {...uploadPanelProps} />
           <ColorSelectionPanel {...colorSelectionPanelProps} />
-          <AdjustmentsPanel {...adjustmentsPanelProps} />
+          <AdjustmentsPanel
+            {...adjustmentsPanelProps}
+            modePickerProps={modePickerProps}
+          />
         </aside>
       </main>
       <Footer />
