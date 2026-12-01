@@ -3,7 +3,6 @@
 
 const PROCESSING_TIME_BUDGET_MS = 12;
 const YIELD_CHECK_ROW_INTERVAL = 8;
-const EDGE_DETECTION_THRESHOLD = 30; // Sobel magnitude on 0-255 luminance
 const RANGE_SAMPLE_COUNT = 50000;
 // Tone Map and Mood Match output depends only on source lightness, so the
 // whole color pipeline is precomputed per lightness step.
@@ -45,9 +44,6 @@ export interface ColorizeOptions {
   saturation: number; // 0-2, chroma multiplier (1 = no change)
   contrast: number; // 0-2, contrast multiplier (1 = no change)
   brightness: number; // -100 to 100
-  // Keep half of the original color along detected edges. A stylistic
-  // choice: it trades palette accuracy for some of the source color.
-  preserveEdges: boolean;
 }
 
 export const DEFAULT_COLORIZE_OPTIONS: ColorizeOptions = {
@@ -56,11 +52,9 @@ export const DEFAULT_COLORIZE_OPTIONS: ColorizeOptions = {
   saturation: 1,
   contrast: 1,
   brightness: 0,
-  preserveEdges: false,
 };
 
 interface ProcessingOptions {
-  edges?: Uint8Array | null;
   shouldAbort?: () => boolean;
 }
 
@@ -276,47 +270,12 @@ const forEachRow = async (
   }
 };
 
-// Sobel edge mask (1 = edge) on BT.709 luminance.
-export const detectEdges = async (
-  { width, height, data }: ImageData,
-  shouldAbort?: () => boolean
-): Promise<Uint8Array> => {
-  const luminance = new Float32Array(width * height);
-
-  for (let p = 0, i = 0; p < luminance.length; p++, i += 4) {
-    luminance[p] =
-      0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-  }
-
-  const edges = new Uint8Array(width * height);
-
-  await forEachRow(1, height - 1, shouldAbort, (y) => {
-    for (let x = 1; x < width - 1; x++) {
-      const p = y * width + x;
-      const tl = luminance[p - width - 1];
-      const tr = luminance[p - width + 1];
-      const bl = luminance[p + width - 1];
-      const br = luminance[p + width + 1];
-      const gx =
-        tr - tl + 2 * (luminance[p + 1] - luminance[p - 1]) + br - bl;
-      const gy =
-        bl - tl + 2 * (luminance[p + width] - luminance[p - width]) + br - tr;
-
-      if (gx * gx + gy * gy > EDGE_DETECTION_THRESHOLD ** 2) {
-        edges[p] = 1;
-      }
-    }
-  });
-
-  return edges;
-};
-
 // Returns a colorized copy of the source; the source is left untouched.
 export const colorize = async (
   source: ImageData,
   selectedColors: string[],
   options: ColorizeOptions,
-  { edges, shouldAbort }: ProcessingOptions = {}
+  { shouldAbort }: ProcessingOptions = {}
 ): Promise<ImageData> => {
   const { mode, strength, saturation, contrast, brightness } = options;
   const { width, height, data: src } = source;
@@ -432,12 +391,10 @@ export const colorize = async (
         newB = rgb[2];
       }
 
-      const pixelStrength = edges?.[p] ? strength * 0.5 : strength;
-
-      if (pixelStrength < 1) {
-        newR = r + (newR - r) * pixelStrength;
-        newG = g + (newG - g) * pixelStrength;
-        newB = b + (newB - b) * pixelStrength;
+      if (strength < 1) {
+        newR = r + (newR - r) * strength;
+        newG = g + (newG - g) * strength;
+        newB = b + (newB - b) * strength;
       }
 
       out[i] = newR;

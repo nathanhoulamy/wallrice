@@ -10,7 +10,6 @@ import {
 import { colorPalettes } from "../lib/colorPalettes";
 import {
   colorize,
-  detectEdges,
   drawToImageData,
   imageDataToBlob,
   imageDataToDataUrl,
@@ -55,20 +54,6 @@ interface LoadedImage {
   preview: ImageData;
   thumbnail: ImageData;
 }
-
-// Edge masks are reused across re-renders of the same preview pixels.
-const previewEdges = new WeakMap<ImageData, Promise<Uint8Array>>();
-
-const getPreviewEdges = (preview: ImageData) => {
-  let edges = previewEdges.get(preview);
-
-  if (!edges) {
-    edges = detectEdges(preview);
-    previewEdges.set(preview, edges);
-  }
-
-  return edges;
-};
 
 export const useWallriceController = () => {
   // The built-in sample is colorized like any upload, so the page is a live
@@ -193,11 +178,7 @@ export const useWallriceController = () => {
         if (!source || jobColors.length === 0) continue;
 
         try {
-          const edges = jobOptions.preserveEdges
-            ? await getPreviewEdges(source.preview)
-            : null;
           const result = await colorize(source.preview, jobColors, jobOptions, {
-            edges,
             shouldAbort: () => latestInputs.current.image !== source,
           });
           const url = URL.createObjectURL(await imageDataToBlob(result));
@@ -232,16 +213,13 @@ export const useWallriceController = () => {
     (async () => {
       const thumbnails: Partial<Record<ColorizeMode, string>> = {};
 
-      for (const mode of ["toneMap", "paletteMap", "moodMatch"] as const) {
-        // ponytail: thumbnails ignore Preserve Edges; at this size the
-        // difference is not visible.
+      for (const mode of ["paletteMap", "toneMap", "moodMatch"] as const) {
         const result = await colorize(image.thumbnail, activeColors, {
           mode,
           strength,
           saturation,
           contrast,
           brightness,
-          preserveEdges: false,
         });
         thumbnails[mode] = imageDataToDataUrl(result);
       }
@@ -296,8 +274,7 @@ export const useWallriceController = () => {
         image.image,
         fullResolution ? null : MAX_PROCESSING_DIMENSION
       );
-      const edges = options.preserveEdges ? await detectEdges(source) : null;
-      const result = await colorize(source, activeColors, options, { edges });
+      const result = await colorize(source, activeColors, options);
       const url = URL.createObjectURL(
         await imageDataToBlob(result, exportFormat)
       );

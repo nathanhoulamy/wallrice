@@ -11,14 +11,14 @@ interface ModePickerProps {
 const modes: Array<{ value: ColorizeMode; label: string; description: string }> =
   [
     {
-      value: "toneMap",
-      label: "Tone Map",
-      description: "Lightness picks the color. Bold, like a poster.",
-    },
-    {
       value: "paletteMap",
       label: "Palette Map",
       description: "Each area shifts to its nearest color. Most natural.",
+    },
+    {
+      value: "toneMap",
+      label: "Tone Map",
+      description: "Lightness picks the color. Bold, like a poster.",
     },
     {
       value: "moodMatch",

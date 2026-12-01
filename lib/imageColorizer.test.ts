@@ -35,7 +35,6 @@ const run = (colors: string[], options = {}) =>
   colorize(source, colors, {
     ...DEFAULT_COLORIZE_OPTIONS,
     mode: "toneMap",
-    preserveEdges: false,
     ...options,
   });
 const luma = (d: Uint8ClampedArray, i: number) =>

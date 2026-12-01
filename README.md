@@ -13,7 +13,7 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 - **Built-in Color Palettes**: Choose from themes like Catppuccin, Gruvbox, Dracula, and more.
 - **Custom Color Selection**: Select specific colors from palettes or add your own.
 - **Three Colorization Modes**: Tone Map, Palette Map, and Mood Match.
-- **Advanced Colorization Settings**: Fine-tune saturation, contrast, brightness, and edge preservation for precise results.
+- **Advanced Colorization Settings**: Fine-tune saturation, contrast, and brightness.
 - **Preview**: Visualize your colorized wallpaper on a macOS, Linux, or Windows 11 desktop.
 - **Before/After Comparison**: Toggle the original in the preview, or open the side-by-side detail view.
 - **UI Toggle**: Hide or show interface elements for clean previews.

@@ -119,22 +119,6 @@ export function AdjustmentsPanel({
                 onUpdateOptions({ brightness: parseInt(e.target.value) })
               }
             />
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                checked={options.preserveEdges}
-                onChange={(e) =>
-                  onUpdateOptions({ preserveEdges: e.target.checked })
-                }
-                className="mt-0.5 h-4 w-4 accent-accent"
-              />
-              <span>
-                Preserve edges
-                <span className="block text-xs text-muted">
-                  Keeps some of the original color along edges and fine detail.
-                </span>
-              </span>
-            </label>
             <button
               onClick={onResetOptions}
               className="text-xs text-muted underline underline-offset-4 hover:text-fg"
