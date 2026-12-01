@@ -47,12 +47,12 @@ export function ModePicker({
             key={value}
             onClick={() => onChange(value)}
             aria-pressed={isSelected}
-            className={`overflow-hidden rounded-md border text-left transition-colors ${
+            className={`flex flex-col justify-start overflow-hidden rounded-md border text-left transition-colors ${
               isSelected ? "border-fg bg-panel" : "border-line hover:border-muted"
             }`}
           >
             <span
-              className="block h-16 bg-panel bg-cover bg-center lg:h-24"
+              className="block h-16 w-full shrink-0 bg-panel bg-cover bg-center lg:h-24"
               style={{
                 backgroundImage: thumbnails[value]
                   ? `url(${thumbnails[value]})`
