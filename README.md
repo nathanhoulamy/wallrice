@@ -64,7 +64,7 @@ The live preview runs on a downscaled copy of the image; the full-size render ha
 
 ## How to Use
 
-1.  **Add a Wallpaper**: Drop an image on the upload area or click to browse.
+1.  **Add a Wallpaper**: Drop an image anywhere on the page, or click the upload area to browse.
 2.  **Choose a Palette**: Pick a theme, then a variant if it has several. Each mode starts with a suggested selection for the theme, so there is nothing to pick.
 3.  **Refine the Colors** (optional): Select all of the palette, drop colors you don't want, or add custom ones. "Default" brings the suggestion back.
 4.  **Adjust**: Choose a mode and set the strength. The preview updates as you go.

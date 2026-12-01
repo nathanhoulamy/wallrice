@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useReducer,
   useRef,
@@ -282,7 +283,8 @@ export const useWallriceController = () => {
     };
   }, [rendered]);
 
-  const selectFile = (nextFile: File | null) => {
+  // Only calls state setters, so it never changes between renders.
+  const selectFile = useCallback((nextFile: File | null) => {
     if (!nextFile) return;
 
     if (!nextFile.type.startsWith("image/")) {
@@ -295,7 +297,43 @@ export const useWallriceController = () => {
     setErrorMessage(null);
     setFullResolution(false);
     setUserFile(nextFile);
-  };
+  }, []);
+
+  // A file can be dropped anywhere on the page.
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  useEffect(() => {
+    const carriesFiles = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files") ?? false;
+    const handleDragOver = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+
+      // Without this the browser opens the file instead of dropping it.
+      event.preventDefault();
+      setIsDraggingFile(true);
+    };
+    const handleDragLeave = (event: DragEvent) => {
+      // Only when the pointer leaves the window, not when it crosses elements.
+      if (event.relatedTarget === null) setIsDraggingFile(false);
+    };
+    const handleDrop = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+
+      event.preventDefault();
+      setIsDraggingFile(false);
+      selectFile(event.dataTransfer?.files[0] ?? null);
+    };
+
+    window.addEventListener("dragover", handleDragOver);
+    window.addEventListener("dragleave", handleDragLeave);
+    window.addEventListener("drop", handleDrop);
+
+    return () => {
+      window.removeEventListener("dragover", handleDragOver);
+      window.removeEventListener("dragleave", handleDragLeave);
+      window.removeEventListener("drop", handleDrop);
+    };
+  }, [selectFile]);
 
   const startOver = () => {
     setErrorMessage(null);
@@ -351,6 +389,7 @@ export const useWallriceController = () => {
 
   return {
     selectedPalette,
+    isDraggingFile,
     previewProps: {
       wallpaperUrl: renderedUrl ?? image?.url ?? DEFAULT_WALLPAPER,
       originalWallpaperUrl: image?.url,

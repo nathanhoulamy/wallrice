@@ -1,5 +1,5 @@
 import type React from "react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Upload } from "lucide-react";
 import { getConstrainedDimensions } from "../lib/imageColorizer";
 
@@ -24,14 +24,6 @@ export function ImageUploadPanel({
   onFullResolutionChange,
 }: ImageUploadPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dropZoneRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-
-  const handleDragEvent = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
   const exportSize = imageSize
     ? getConstrainedDimensions(imageSize.width, imageSize.height)
     : null;
@@ -40,32 +32,10 @@ export function ImageUploadPanel({
     <section className="py-5">
       <h2 className="mb-3 text-sm font-semibold">Wallpaper</h2>
       <div
-        ref={dropZoneRef}
-        className={`flex cursor-pointer items-center gap-3 rounded-md border border-dashed px-4 transition-colors ${
+        className={`flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-muted/60 px-4 text-muted transition-colors hover:border-fg hover:text-fg ${
           selectedFile ? "h-14" : "h-20"
-        } ${
-          isDragging
-            ? "border-accent bg-panel text-fg"
-            : "border-muted/60 text-muted hover:border-fg hover:text-fg"
         }`}
         onClick={() => fileInputRef.current?.click()}
-        onDragEnter={(e) => {
-          handleDragEvent(e);
-          setIsDragging(true);
-        }}
-        onDragLeave={(e) => {
-          handleDragEvent(e);
-          // Moving onto a child element also fires dragleave; ignore those.
-          if (!dropZoneRef.current?.contains(e.relatedTarget as Node)) {
-            setIsDragging(false);
-          }
-        }}
-        onDragOver={handleDragEvent}
-        onDrop={(e) => {
-          handleDragEvent(e);
-          setIsDragging(false);
-          onFileSelect(e.dataTransfer.files?.[0] ?? null);
-        }}
         tabIndex={0}
         role="button"
         onKeyDown={(e) => {
@@ -76,9 +46,7 @@ export function ImageUploadPanel({
         }}
       >
         <Upload className="h-5 w-5 shrink-0" />
-        {isDragging ? (
-          <span className="text-sm">Drop it here</span>
-        ) : selectedFile ? (
+        {selectedFile ? (
           <>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm text-fg">
@@ -95,7 +63,7 @@ export function ImageUploadPanel({
         ) : (
           <span className="text-sm">
             <span className="block text-fg">
-              Drop your wallpaper here, or click to browse
+              Drop your wallpaper anywhere, or click to browse
             </span>
             <span className="block text-xs">
               The preview shows a sample until then.

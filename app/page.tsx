@@ -34,6 +34,7 @@ const chromeVariables = (paletteName: string) => {
 export default function WallRice() {
   const {
     selectedPalette,
+    isDraggingFile,
     previewProps,
     toolbarProps,
     uploadPanelProps,
@@ -71,6 +72,13 @@ export default function WallRice() {
         </aside>
       </main>
       <Footer />
+      {isDraggingFile && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-bg/85 p-6">
+          <div className="flex h-full w-full items-center justify-center rounded-xl border-2 border-dashed border-accent text-lg font-medium">
+            Drop your wallpaper to recolor it
+          </div>
+        </div>
+      )}
     </div>
   );
 }
