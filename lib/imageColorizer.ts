@@ -8,8 +8,7 @@ const YIELD_CHECK_ROW_INTERVAL = 8;
 const LUT_SIZE = 4096;
 // Palette Map grid: one node every 5 sRGB levels, so nodes land on whole
 // channel values (0, 5, ... 255).
-// Tone Map: how far (in OKLab lightness) a palette color's influence reaches.
-const TONE_BLEND_WIDTH = 0.15;
+const RANGE_SAMPLE_COUNT = 50000;
 // Palette Map: how much lightness counts when matching a pixel to palette
 // colors, and how far the result's lightness moves toward the match. The
 // pull is what makes shadows take on the theme's background tone.
@@ -190,27 +189,62 @@ const createPalette = (selectedColors: string[]): OklabColor[] =>
     .map((hex) => rgbToOklab(...hexToRgb(hex)))
     .sort((a, b) => a[0] - b[0]);
 
-// The palette as a smooth gradient over lightness. Each lightness takes a
-// blend of the palette colors near it in lightness (a Gaussian kernel), and
-// keeps its own lightness. Colors of similar lightness melt into each other,
-// so the gradient has no sudden hue changes and smooth areas such as skies
-// stay smooth, however many colors are selected.
-const mapByTone = (lightness: number, palette: OklabColor[]): OklabColor => {
-  let total = 0;
-  let a = 0;
-  let b = 0;
+type LightnessRange = { min: number; max: number };
 
-  for (const color of palette) {
-    const distance = (lightness - color[0]) / TONE_BLEND_WIDTH;
-    // The small floor keeps the nearest color in charge far from every stop.
-    const weight = Math.exp(-0.5 * distance * distance) + 1e-12;
+// The lightness range the image actually uses, ignoring the darkest and
+// lightest 2% of pixels so a few stray pixels do not stretch it.
+const getLightnessRange = (data: Uint8ClampedArray): LightnessRange => {
+  const histogram = new Uint32Array(256);
+  const pixelStep = Math.max(1, Math.ceil(data.length / 4 / RANGE_SAMPLE_COUNT));
+  let count = 0;
 
-    total += weight;
-    a += color[1] * weight;
-    b += color[2] * weight;
+  for (let i = 0; i < data.length; i += pixelStep * 4) {
+    if (data[i + 3] === 0) continue;
+
+    const [lightness] = rgbToOklab(data[i], data[i + 1], data[i + 2]);
+    histogram[clamp(Math.round(lightness * 255), 0, 255)]++;
+    count++;
   }
 
-  return [lightness, a / total, b / total];
+  const percentile = (fraction: number) => {
+    let seen = 0;
+
+    for (let bin = 0; bin < 256; bin++) {
+      seen += histogram[bin];
+      if (seen >= count * fraction) return bin / 255;
+    }
+
+    return 1;
+  };
+  const min = percentile(0.02);
+  const max = percentile(0.98);
+
+  return max - min < 0.05 ? { min: 0, max: 1 } : { min, max };
+};
+
+// The palette as a gradient over lightness: the selected colors, ordered
+// from dark to light, are spread evenly across the image's lightness range.
+// Every color gets its own share of the tones (shadows one color, midtones
+// another, highlights a third), and because the stops are evenly spaced no
+// two sit close enough together to band. Each pixel keeps its own lightness
+// and takes the gradient's hue and chroma.
+const mapByTone = (
+  lightness: number,
+  palette: OklabColor[],
+  range: LightnessRange
+): OklabColor => {
+  const position =
+    clamp((lightness - range.min) / (range.max - range.min), 0, 1) *
+    (palette.length - 1);
+  const lower = palette[Math.floor(position)];
+  const upper = palette[Math.min(Math.floor(position) + 1, palette.length - 1)];
+  const amount = position - Math.floor(position);
+
+  return [
+    lightness,
+    lower[1] + (upper[1] - lower[1]) * amount,
+    lower[2] + (upper[2] - lower[2]) * amount,
+  ];
 };
 
 const yieldToBrowser = () =>
@@ -281,10 +315,12 @@ export const colorize = async (
   let lut: Uint8ClampedArray | null = null;
 
   if (mode === "toneMap") {
+    const range = getLightnessRange(src);
+
     lut = new Uint8ClampedArray(LUT_SIZE * 3);
 
     for (let step = 0; step < LUT_SIZE; step++) {
-      finish(...mapByTone(step / (LUT_SIZE - 1), palette));
+      finish(...mapByTone(step / (LUT_SIZE - 1), palette, range));
       lut.set(rgb, step * 3);
     }
   }

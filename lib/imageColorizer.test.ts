@@ -91,7 +91,8 @@ test("paletteMap with a gray palette yields neutral grays", async () => {
 });
 
 test("toneMap stays smooth when palette colors share a lightness", async () => {
-  // A gray ramp through six Gruvbox colors: neighbors never jump.
+  // A gray ramp through six Gruvbox colors: neighbors never jump (a band
+  // would be a step of 30 or more).
   const ramp = new FakeImageData(new Uint8ClampedArray(256 * 4), 256, 1);
   for (let v = 0; v < 256; v++) ramp.data.set([v, v, v, 255], v * 4);
   const out = await colorize(
@@ -100,7 +101,7 @@ test("toneMap stays smooth when palette colors share a lightness", async () => {
     { ...DEFAULT_COLORIZE_OPTIONS, mode: "toneMap" }
   );
   for (let i = 4; i < out.data.length; i++) {
-    if (i % 4 !== 3) assert.ok(Math.abs(out.data[i] - out.data[i - 4]) <= 4);
+    if (i % 4 !== 3) assert.ok(Math.abs(out.data[i] - out.data[i - 4]) <= 8);
   }
 });
 
@@ -145,4 +146,19 @@ test("poster outputs only the selected colors", async () => {
   for (const i of [0, 4, 8]) assert.ok(colors.includes(hex(i)), hex(i));
   // The red pixel lands on the palette's red.
   assert.equal(hex(0), "#f38ba8");
+});
+
+test("toneMap gives each selected color its own share of the tones", async () => {
+  // Blue and red on a gray ramp: the dark end goes red, the light end blue.
+  const ramp = new FakeImageData(new Uint8ClampedArray(256 * 4), 256, 1);
+  for (let v = 0; v < 256; v++) ramp.data.set([v, v, v, 255], v * 4);
+  const out = await colorize(ramp as unknown as ImageData, ["#89b4fa", "#f38ba8"], {
+    ...DEFAULT_COLORIZE_OPTIONS,
+    mode: "toneMap",
+  });
+  const at = (v: number) => [...out.data.slice(v * 4, v * 4 + 3)];
+  const [darkR, , darkB] = at(60);
+  const [lightR, , lightB] = at(220);
+  assert.ok(darkR > darkB, "dark tones lean red");
+  assert.ok(lightB > lightR, "light tones lean blue");
 });

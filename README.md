@@ -25,7 +25,7 @@ WallRice uses a locally-executed image processing engine powered by the browser'
 
 Three modes are available:
 
-- **Tone Map** (default): brightness picks the color. The selected colors form a smooth gradient from dark to light, giving a duotone-style wash.
+- **Tone Map** (default): brightness picks the color. The selected colors are spread from dark to light across the image, so shadows take one color, midtones another, and highlights a third, with smooth transitions between them.
 - **Palette Map**: each area drifts toward the theme color nearest to it. The gentlest option; the photo stays photographic.
 - **Poster**: every pixel becomes exactly one of the selected colors. Flat and graphic.
 

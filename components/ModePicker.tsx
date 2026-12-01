@@ -13,7 +13,7 @@ const modes: Array<{ value: ColorizeMode; label: string; description: string }> 
     {
       value: "toneMap",
       label: "Tone Map",
-      description: "Brightness picks the color. A smooth duotone wash.",
+      description: "Brightness picks the color: each color gets its own tones.",
     },
     {
       value: "paletteMap",
