@@ -10,23 +10,33 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 
 ## Features
 
-- **Built-in Color Palettes**: Choose from themes like Catppuccin, Gruvbox, Dracula, and more.
+- **Live Preview**: Every change shows up right away on a macOS, Linux, or Windows 11 desktop mock. A sample wallpaper is recolored before you upload anything.
+- **Full Color Palettes**: 14 themes and 33 variants, each with its complete official palette (Catppuccin Mocha has all 26 colors, for example). The page itself takes on the selected palette.
 - **Custom Color Selection**: Select specific colors from palettes or add your own.
-- **Advanced Colorization Settings**: Fine-tune saturation, contrast, brightness, and edge preservation for precise results.
-- **Preview**: Visualize your colorized wallpaper in realistic device environments, including macOS and Linux styles.
-- **Terminal Simulation**: Interactive terminal window with syntax highlighting.
-- **UI Toggle**: Hide or show interface elements for clean previews.
+- **Three Colorization Modes**: Tone Map, Palette Map, and Poster, each shown as a live thumbnail of your wallpaper.
+- **Before/After Comparison**: Drag a divider across the preview to compare with the original.
+- **Adjustments**: Strength, saturation, contrast, and brightness.
+- **PNG or JPEG Export**: Rendered at full size when you download.
+- **Private by Design**: Images are processed in the browser and never uploaded.
 
 ## How It Works
 
-WallRice uses a locally-executed image processing engine powered by the browser's Canvas API. The `imageColorizer.ts` utility handles all the heavy lifting, converting image colors using perceptually uniform Lab color space calculations. This ensures high-quality, accurate colorization without any cloud processing.
+WallRice uses a locally-executed image processing engine powered by the browser's Canvas API. The `imageColorizer.ts` utility handles all the heavy lifting, mapping image colors in the perceptually uniform OKLab/OKLCH color space. This keeps perceived lightness and chroma steady and requires no cloud processing.
+
+Three modes are available:
+
+- **Tone Map** (default): brightness picks the color. The selected colors are spread from dark to light across the image, so shadows take one color, midtones another, and highlights a third, with smooth transitions between them.
+- **Palette Map**: each area drifts toward the theme color nearest to it. The gentlest option; the photo stays photographic.
+- **Poster**: every pixel becomes exactly one of the selected colors. Flat and graphic.
+
+The live preview runs on a downscaled copy of the image; the full-size render happens on download. Images larger than 4096px on their longest side are resized on export, with an option to keep the full resolution.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 18+
-- npm, yarn, or pnpm
+- Node.js 20.9+
+- pnpm
 
 ### Installation
 
@@ -54,32 +64,36 @@ WallRice uses a locally-executed image processing engine powered by the browser'
 
 ## How to Use
 
-1.  **Upload an Image**: Click the upload area or drag and drop an image file.
-2.  **Choose a Color Palette**: Select from pre-built themes or define custom colors.
-3.  **Select Colors**: Pick specific colors from the palette (up to 8 colors).
-4.  **Adjust Colorization**: Use the strength slider and advanced settings to fine-tune your image.
-5.  **Process Image**: Click "Colorize" to apply the selected colors.
-6.  **Preview**: View your colorized wallpaper in the preview.
-7.  **Download**: Save your creation as a PNG file.
+1.  **Add a Wallpaper**: Drop an image anywhere on the page, or click the upload area to browse.
+2.  **Choose a Palette**: Pick a theme, then a variant if it has several. Each mode starts with a suggested selection for the theme, so there is nothing to pick.
+3.  **Refine the Colors** (optional): Select all of the palette, drop colors you don't want, or add custom ones. "Default" brings the suggestion back.
+4.  **Adjust**: Choose a mode and set the strength. The preview updates as you go.
+5.  **Download**: Pick PNG or JPEG. The full-size image is rendered and saved.
 
 ### Available Color Palettes
 
-- **Catppuccin**
-- **Gruvbox**
-- **Dracula**
-- **Everforest**
-- **Tokyo Night**
+Each theme ships with its full official palette, and with its variants where it has them:
+
+- **Catppuccin**: Mocha, Macchiato, Frappé, Latte
+- **Gruvbox**: Dark, Light
+- **Dracula**: Dracula, Alucard
+- **Everforest**: Dark, Light
+- **Tokyo Night**: Night, Storm, Moon, Day
 - **Night Owl**
 - **Nord**
-- **Rosé Pine**
-- **Ayu Dark**
-- **Gruvbox Material**
-- **Solarized Dark**
-- **One Dark**
+- **Rosé Pine**: Main, Moon, Dawn
+- **Ayu**: Dark, Mirage, Light
+- **Flexoki**: Dark, Light
+- **Gruvbox Material**: Dark, Light
+- **Solarized**: Dark, Light
+- **One**: Dark, Light
+- **Kanagawa**: Wave, Dragon, Lotus
+
+Missing a palette or variant? Add it to `lib/colorPalettes.ts` and open a pull request.
 
 ## Built With
 
-- **[Next.js 15](https://nextjs.org/)**: React framework with App Router.
+- **[Next.js 16](https://nextjs.org/)**: React framework with App Router.
 - **[React 19](https://react.dev/)**: UI library.
 - **[TypeScript](https://www.typescriptlang.org/)**: Type safety.
 - **[Tailwind CSS](https://tailwindcss.com/)**: Utility-first CSS framework.
@@ -104,3 +118,4 @@ This project is licensed under the GNU General Public License v3.0 - see the [LI
 - Color palettes inspired by popular terminal and editor themes.
 - The Arch Linux ricing community.
 - macOS design inspiration from Apple Inc.
+- Sample wallpaper: photo by [Paul E. Harrer](https://unsplash.com/photos/TI-B-TNYJMU) on Unsplash.

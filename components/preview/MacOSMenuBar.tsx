@@ -1,4 +1,5 @@
 import type React from "react";
+import { Clock } from "./Clock";
 
 interface MacOSMenuBarProps {
   uiHidden: boolean;
@@ -13,7 +14,7 @@ export const MacOSMenuBar: React.FC<MacOSMenuBarProps> = ({ uiHidden }) => (
   >
     <div
       className="absolute inset-0 z-10"
-      style={{ background: "rgba(255,255,255,0.15)" }}
+      style={{ background: "rgba(0,0,0,0.28)" }}
     />
     <div className="relative z-30 flex w-full items-center justify-between">
       <div className="flex items-center space-x-6 select-none">
@@ -30,10 +31,11 @@ export const MacOSMenuBar: React.FC<MacOSMenuBarProps> = ({ uiHidden }) => (
         <span className="text-white text-xs font-medium">Help</span>
       </div>
       <div className="text-white text-xs font-medium">
-        {new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
+        <Clock
+          format={(now) =>
+            now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          }
+        />
       </div>
     </div>
   </div>

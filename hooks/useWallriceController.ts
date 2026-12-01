@@ -1,461 +1,507 @@
 "use client";
 
-import { useReducer, useRef, useCallback, useEffect, useState } from "react";
-import { colorPalettes } from "../lib/colorPalettes";
 import {
-  ImageColorizer,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { colorPalettes, DEFAULT_PALETTE } from "../lib/colorPalettes";
+import {
+  colorize,
+  drawToImageData,
+  imageDataToBlob,
+  imageDataToDataUrl,
+  DEFAULT_COLORIZE_OPTIONS,
   MAX_PROCESSING_DIMENSION,
+  PREVIEW_DIMENSION,
+  THUMBNAIL_DIMENSION,
+  ProcessingAbortedError,
+  type ColorizeMode,
   type ColorizeOptions,
-  type ColorizeOptionValue,
+  type ExportFormat,
 } from "../lib/imageColorizer";
-import {
-  colorizationReducer,
-  colorSelectionReducer,
-  imageProcessingReducer,
-  uiReducer,
-  type ColorizationState,
-  type ColorSelectionState,
-  type ImageProcessingState,
-  type UIState,
-} from "../lib/reducers";
+import { colorSelectionReducer, type OSMode } from "../lib/reducers";
 
-const DEFAULT_WALLPAPER = "/wallpaper.png";
-const BASE_PALETTE_COLORS = 6;
-const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+// Photo by Paul E. Harrer on Unsplash (https://unsplash.com/photos/TI-B-TNYJMU).
+const DEFAULT_WALLPAPER = "/wallpaper.jpg";
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/;
+const MOBILE_QUERY = "(max-width: 767px)";
 
-const normalizeHexColor = (value: string) => value.trim().toLowerCase();
+const READ_ERROR =
+  "This image could not be read. Your browser may not support the format; try a PNG, JPEG, or WebP file.";
 
-const isValidHexColor = (value: string) =>
-  HEX_COLOR_PATTERN.test(normalizeHexColor(value));
+// The suggested colors for each mode, so a theme looks right without any
+// picking. Tone Map reads best with the background, two accents, and the
+// text color: shadows and highlights stay in the theme's own dark and light,
+// and the accents color the tones between. Palette Map and Poster use all
+// six signature colors.
+const getModeColors = (paletteName: string, mode: ColorizeMode) => {
+  const { colors } = colorPalettes[paletteName];
 
-const getDefaultPaletteColors = (paletteName: string) => {
-  const palette = colorPalettes[paletteName];
-
-  return [
-    palette.colors.background,
-    palette.colors.primary,
-    palette.colors.foreground,
-  ];
+  return mode === "toneMap"
+    ? [colors.background, colors.primary, colors.secondary, colors.foreground]
+    : [...new Set(Object.values(colors))];
 };
 
-const revokeObjectUrlOnNextFrame = (objectUrl: string | null) => {
-  if (!objectUrl) {
-    return;
-  }
+const THUMBNAIL_MODES = ["toneMap", "paletteMap", "poster"] as const;
 
-  requestAnimationFrame(() => URL.revokeObjectURL(objectUrl));
+const sameColors = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((color) => b.includes(color));
+
+const getAllPaletteColors = (paletteName: string) => [
+  ...new Set(Object.values(colorPalettes[paletteName].swatches)),
+];
+
+const subscribeToMobileQuery = (onChange: () => void) => {
+  const query = window.matchMedia(MOBILE_QUERY);
+  query.addEventListener("change", onChange);
+
+  return () => query.removeEventListener("change", onChange);
 };
+
+// A decoded upload: the full image for export, a downscaled copy for the
+// live preview.
+interface LoadedImage {
+  file: File;
+  url: string;
+  image: HTMLImageElement;
+  preview: ImageData;
+  thumbnail: ImageData;
+}
 
 export const useWallriceController = () => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const originalWallpaperObjectUrlRef = useRef<string | null>(null);
-  const processedWallpaperObjectUrlRef = useRef<string | null>(null);
-  const processingInputVersionRef = useRef(0);
-  const [processFullResolution, setProcessFullResolution] = useState(false);
-
-  const [colorizationState, colorizationDispatch] = useReducer(
-    colorizationReducer,
-    {
-      options: {
-        mode: "toneMap",
-        strength: 1.0,
-        saturation: 1.0,
-        contrast: 1.0,
-        brightness: 0,
-        preserveEdges: true,
-      },
-      showAdvancedSettings: false,
-      validationResult: null,
-    } as ColorizationState
+  // The built-in sample is colorized like any upload, so the page is a live
+  // demo before the user adds their own wallpaper.
+  const [sampleFile, setSampleFile] = useState<File | null>(null);
+  const [userFile, setUserFile] = useState<File | null>(null);
+  const file = userFile ?? sampleFile;
+  const [compare, setCompare] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("png");
+  const [modeThumbnails, setModeThumbnails] = useState<
+    Partial<Record<ColorizeMode, string>>
+  >({});
+  const [loaded, setLoaded] = useState<LoadedImage | null>(null);
+  const [rendered, setRendered] = useState<{
+    source: LoadedImage;
+    url: string;
+  } | null>(null);
+  const [options, setOptions] = useState(DEFAULT_COLORIZE_OPTIONS);
+  const [fullResolution, setFullResolution] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
+  const [osMode, setOsMode] = useState<OSMode>("macos");
+  const [desktopUiHidden, setDesktopUiHidden] = useState(false);
+  const isMobile = useSyncExternalStore(
+    subscribeToMobileQuery,
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => true
   );
 
-  const [colorSelectionState, colorSelectionDispatch] = useReducer(
-    colorSelectionReducer,
-    {
-      selectedPalette: "catppuccin",
-      activeColors: [],
-      customColors: [],
-      customColorInput: "#ffffff",
-      showCustomColorInput: false,
-    } as ColorSelectionState
-  );
+  const [colors, dispatchColors] = useReducer(colorSelectionReducer, {
+    selectedPalette: DEFAULT_PALETTE,
+    activeColors: getModeColors(DEFAULT_PALETTE, DEFAULT_COLORIZE_OPTIONS.mode),
+    customColors: [],
+    customColorInput: "#ffffff",
+    showCustomColorInput: false,
+  });
+  const { selectedPalette, activeColors, customColors } = colors;
 
-  const [imageProcessingState, imageProcessingDispatch] = useReducer(
-    imageProcessingReducer,
-    {
-      selectedFile: null,
-      processedImage: null,
-      wallpaperUrl: DEFAULT_WALLPAPER,
-      originalWallpaperUrl: undefined,
-      isProcessing: false,
-    } as ImageProcessingState
-  );
-
-  const [uiState, uiDispatch] = useReducer(uiReducer, {
-    uiHidden: true,
-    osMode: "macos",
-    isMobile: true,
-  } as UIState);
+  // State from a previous file is ignored until the new one catches up.
+  const image = loaded?.file === file ? loaded : null;
+  const renderedUrl =
+    image && rendered?.source === image && activeColors.length > 0
+      ? rendered.url
+      : null;
 
   useEffect(() => {
-    if (!imageProcessingState.selectedFile) {
-      if (originalWallpaperObjectUrlRef.current) {
-        URL.revokeObjectURL(originalWallpaperObjectUrlRef.current);
-        originalWallpaperObjectUrlRef.current = null;
-      }
+    let cancelled = false;
 
-      imageProcessingDispatch({
-        type: "SET_ORIGINAL_WALLPAPER_URL",
-        url: undefined,
+    fetch(DEFAULT_WALLPAPER)
+      .then((response) => response.blob())
+      .then((blob) => {
+        if (!cancelled) {
+          setSampleFile(
+            new File([blob], "wallrice-sample.jpg", { type: blob.type })
+          );
+        }
+      })
+      .catch(() => {
+        // Without the sample the static default wallpaper stays up.
       });
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(imageProcessingState.selectedFile);
-    originalWallpaperObjectUrlRef.current = objectUrl;
-    imageProcessingDispatch({
-      type: "SET_ORIGINAL_WALLPAPER_URL",
-      url: objectUrl,
-    });
 
     return () => {
-      if (originalWallpaperObjectUrlRef.current === objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-        originalWallpaperObjectUrlRef.current = null;
-      }
-    };
-  }, [imageProcessingState.selectedFile]);
-
-  useEffect(() => {
-    const wallpaperUrl =
-      imageProcessingState.processedImage ||
-      imageProcessingState.originalWallpaperUrl ||
-      DEFAULT_WALLPAPER;
-
-    imageProcessingDispatch({
-      type: "SET_WALLPAPER_URL",
-      url: wallpaperUrl,
-    });
-  }, [
-    imageProcessingState.processedImage,
-    imageProcessingState.originalWallpaperUrl,
-  ]);
-
-  useEffect(() => {
-    return () => {
-      if (processedWallpaperObjectUrlRef.current) {
-        URL.revokeObjectURL(processedWallpaperObjectUrlRef.current);
-      }
+      cancelled = true;
     };
   }, []);
 
+  // Decode the selected file once.
   useEffect(() => {
-    colorSelectionDispatch({
-      type: "RESET_COLORS",
-      defaultColors: getDefaultPaletteColors(colorSelectionState.selectedPalette),
-    });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-  }, [colorSelectionState.selectedPalette]);
+    if (!file) return;
 
-  useEffect(() => {
-    const checkMobile = () => {
-      const isMobileDevice = window.innerWidth < 768;
-      uiDispatch({ type: "SET_MOBILE", isMobile: isMobileDevice });
-      uiDispatch({ type: "SET_UI_HIDDEN", hidden: isMobileDevice });
-    };
+    let cancelled = false;
+    const url = URL.createObjectURL(file);
+    const element = new Image();
+    element.src = url;
 
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
+    element
+      .decode()
+      .then(() => {
+        if (cancelled) return;
 
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
-  useEffect(() => {
-    processingInputVersionRef.current += 1;
-  }, [
-    imageProcessingState.selectedFile,
-    colorSelectionState.selectedPalette,
-    colorSelectionState.activeColors,
-    colorSelectionState.customColors,
-    colorizationState.options,
-    processFullResolution,
-  ]);
-
-  const handleFileSelect = (file: File | null) => {
-    if (!file || !file.type.startsWith("image/")) {
-      return;
-    }
-
-    setProcessFullResolution(false);
-    imageProcessingDispatch({ type: "SET_FILE", file });
-    const previousProcessedUrl = processedWallpaperObjectUrlRef.current;
-    processedWallpaperObjectUrlRef.current = null;
-    imageProcessingDispatch({ type: "SET_PROCESSED_IMAGE", image: null });
-    revokeObjectUrlOnNextFrame(previousProcessedUrl);
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-  };
-
-  const maxColors =
-    BASE_PALETTE_COLORS + colorSelectionState.customColors.length;
-  const normalizedCustomColorInput = normalizeHexColor(
-    colorSelectionState.customColorInput
-  );
-  const customColorSet = new Set(
-    colorSelectionState.customColors.map(normalizeHexColor)
-  );
-  const isCustomColorInputValid = isValidHexColor(
-    colorSelectionState.customColorInput
-  );
-  const isDuplicateCustomColor = customColorSet.has(normalizedCustomColorInput);
-  const customColorInputError =
-    normalizedCustomColorInput.length === 0 || isCustomColorInputValid
-      ? isDuplicateCustomColor
-        ? "This custom color has already been added."
-        : null
-      : "Enter a full 6-digit hex color like #aabbcc.";
-  const canProcessImage =
-    !!imageProcessingState.selectedFile &&
-    colorSelectionState.activeColors.length > 0 &&
-    !imageProcessingState.isProcessing;
-
-  const handleColorSelection = (colorHex: string) => {
-    colorSelectionDispatch({
-      type: "TOGGLE_COLOR",
-      color: colorHex,
-      maxColors,
-    });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-  };
-
-  const addCustomColor = () => {
-    if (!isCustomColorInputValid || isDuplicateCustomColor) {
-      return;
-    }
-
-    colorSelectionDispatch({
-      type: "ADD_CUSTOM_COLOR",
-      color: normalizedCustomColorInput,
-      maxColors,
-    });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-  };
-
-  const removeCustomColor = (colorToRemove: string) => {
-    colorSelectionDispatch({
-      type: "REMOVE_CUSTOM_COLOR",
-      color: colorToRemove,
-      maxColors:
-        BASE_PALETTE_COLORS + (colorSelectionState.customColors.length - 1),
-    });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-  };
-
-  const resetColors = () => {
-    colorSelectionDispatch({
-      type: "RESET_COLORS",
-      defaultColors: getDefaultPaletteColors(colorSelectionState.selectedPalette),
-    });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-  };
-
-  const selectAllColors = () => {
-    const allColors = [
-      ...Object.values(colorPalettes[colorSelectionState.selectedPalette].colors),
-      ...colorSelectionState.customColors,
-    ];
-
-    colorSelectionDispatch({
-      type: "SELECT_ALL_COLORS",
-      allColors,
-      maxColors,
-    });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-  };
-
-  const processImage = useCallback(async () => {
-    const selectedFile = imageProcessingState.selectedFile;
-    const activeColors = colorSelectionState.activeColors;
-    const options = colorizationState.options;
-    const canvas = canvasRef.current;
-
-    if (!selectedFile || !canvas || activeColors.length < 1) {
-      return;
-    }
-
-    const processingVersion = processingInputVersionRef.current;
-
-    imageProcessingDispatch({ type: "SET_PROCESSING", isProcessing: true });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-
-    try {
-      const colorizer = new ImageColorizer(canvas);
-      const image = await colorizer.loadImage(selectedFile);
-
-      if (processingVersion !== processingInputVersionRef.current) {
-        return;
-      }
-
-      await colorizer.colorizeImage(image, activeColors, options, {
-        maxDimension: processFullResolution ? null : MAX_PROCESSING_DIMENSION,
-        shouldAbort: () =>
-          processingVersion !== processingInputVersionRef.current,
-      });
-
-      if (processingVersion !== processingInputVersionRef.current) {
-        return;
-      }
-
-      const blob = await colorizer.getBlob();
-
-      if (processingVersion !== processingInputVersionRef.current) {
-        return;
-      }
-
-      const processedImageUrl = URL.createObjectURL(blob);
-      const previousProcessedUrl = processedWallpaperObjectUrlRef.current;
-      processedWallpaperObjectUrlRef.current = processedImageUrl;
-      imageProcessingDispatch({
-        type: "SET_PROCESSED_IMAGE",
-        image: processedImageUrl,
-      });
-      revokeObjectUrlOnNextFrame(previousProcessedUrl);
-
-      window.setTimeout(() => {
-        if (processingVersion !== processingInputVersionRef.current) {
-          return;
-        }
-
-        const validation = colorizer.validateColorAccuracy(activeColors);
-
-        if (processingVersion !== processingInputVersionRef.current) {
-          return;
-        }
-
-        colorizationDispatch({
-          type: "SET_VALIDATION_RESULT",
-          result: validation,
+        setLoaded({
+          file,
+          url,
+          image: element,
+          preview: drawToImageData(element, PREVIEW_DIMENSION),
+          thumbnail: drawToImageData(element, THUMBNAIL_DIMENSION),
         });
-      }, 0);
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.name === "ProcessingAbortedError"
-      ) {
-        return;
+      })
+      .catch(() => {
+        if (!cancelled) setErrorMessage(READ_ERROR);
+      });
+
+    return () => {
+      cancelled = true;
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
+  // Re-render the preview whenever the image, colors, or options change.
+  // One render runs at a time; when it finishes it picks up the latest
+  // inputs, so a slider drag keeps updating without piling up work.
+  const latestInputs = useRef({ image, activeColors, options });
+  const isRendering = useRef(false);
+
+  useEffect(() => {
+    latestInputs.current = { image, activeColors, options };
+
+    if (isRendering.current) return;
+
+    isRendering.current = true;
+
+    (async () => {
+      let job;
+
+      do {
+        job = latestInputs.current;
+
+        const { image: source, activeColors: jobColors, options: jobOptions } =
+          job;
+
+        if (!source || jobColors.length === 0) continue;
+
+        try {
+          const result = await colorize(source.preview, jobColors, jobOptions, {
+            shouldAbort: () => latestInputs.current.image !== source,
+          });
+          const url = URL.createObjectURL(await imageDataToBlob(result));
+
+          // Decode before showing so the preview swaps without a blank frame.
+          const element = new Image();
+          element.src = url;
+          await element.decode();
+          setRendered({ source, url });
+        } catch (error) {
+          if (error instanceof ProcessingAbortedError) continue;
+
+          console.error("Error processing image:", error);
+          setErrorMessage(
+            "Processing failed. The image may be too large for this browser."
+          );
+        }
+      } while (job !== latestInputs.current);
+
+      isRendering.current = false;
+    })();
+  }, [image, activeColors, options]);
+
+  // Whether the palette part of the selection is still the current mode's
+  // suggestion. Custom colors are the user's own and do not count.
+  const activeCustomColors = activeColors.filter((color) =>
+    customColors.includes(color)
+  );
+  const usesSuggestedColors = sameColors(
+    activeColors.filter((color) => !customColors.includes(color)),
+    getModeColors(selectedPalette, options.mode)
+  );
+  const usesAllColors = sameColors(
+    activeColors.filter((color) => !customColors.includes(color)),
+    getAllPaletteColors(selectedPalette)
+  );
+  // What a mode would render with if it were chosen now.
+  const colorsForMode = (mode: ColorizeMode) =>
+    usesSuggestedColors
+      ? [...getModeColors(selectedPalette, mode), ...activeCustomColors]
+      : activeColors;
+
+  // A small render of the wallpaper in each mode, for the mode picker.
+  const { strength, saturation, contrast, brightness } = options;
+  // As a string, so the effect below reruns only when the colors change.
+  const thumbnailColors = JSON.stringify(THUMBNAIL_MODES.map(colorsForMode));
+
+  useEffect(() => {
+    if (!image) return;
+
+    let cancelled = false;
+
+    (async () => {
+      const thumbnails: Partial<Record<ColorizeMode, string>> = {};
+
+      const colorsByMode: string[][] = JSON.parse(thumbnailColors);
+
+      for (const [index, mode] of THUMBNAIL_MODES.entries()) {
+        if (colorsByMode[index].length === 0) continue;
+
+        const result = await colorize(image.thumbnail, colorsByMode[index], {
+          mode,
+          strength,
+          saturation,
+          contrast,
+          brightness,
+        });
+        thumbnails[mode] = imageDataToDataUrl(result);
       }
 
-      console.error("Error processing image:", error);
-    } finally {
-      imageProcessingDispatch({ type: "SET_PROCESSING", isProcessing: false });
-    }
-  }, [
-    imageProcessingState.selectedFile,
-    colorSelectionState.activeColors,
-    colorizationState.options,
-    processFullResolution,
-  ]);
+      if (!cancelled) setModeThumbnails(thumbnails);
+    })();
 
-  const downloadImage = () => {
-    if (
-      !imageProcessingState.processedImage ||
-      !imageProcessingState.selectedFile
-    ) {
+    return () => {
+      cancelled = true;
+    };
+  }, [image, thumbnailColors, strength, saturation, contrast, brightness]);
+
+  // Release a preview URL shortly after it has been replaced.
+  useEffect(() => {
+    if (!rendered) return;
+
+    return () => {
+      window.setTimeout(() => URL.revokeObjectURL(rendered.url), 1000);
+    };
+  }, [rendered]);
+
+  // Only calls state setters, so it never changes between renders.
+  const selectFile = useCallback((nextFile: File | null) => {
+    if (!nextFile) return;
+
+    if (!nextFile.type.startsWith("image/")) {
+      setErrorMessage(
+        `"${nextFile.name}" is not an image. Try a PNG, JPEG, or WebP file.`
+      );
       return;
     }
 
-    const originalName = imageProcessingState.selectedFile.name.replace(
-      /\.[^/.]+$/,
-      ""
-    );
-    const link = document.createElement("a");
-    link.href = imageProcessingState.processedImage;
-    link.download = `${originalName}-colorized.png`;
-    link.click();
-  };
+    setErrorMessage(null);
+    setFullResolution(false);
+    setUserFile(nextFile);
+  }, []);
+
+  // A file can be dropped anywhere on the page.
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  useEffect(() => {
+    const carriesFiles = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files") ?? false;
+    const handleDragOver = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+
+      // Without this the browser opens the file instead of dropping it.
+      event.preventDefault();
+      setIsDraggingFile(true);
+    };
+    const handleDragLeave = (event: DragEvent) => {
+      // Only when the pointer leaves the window, not when it crosses elements.
+      if (event.relatedTarget === null) setIsDraggingFile(false);
+    };
+    const handleDrop = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+
+      event.preventDefault();
+      setIsDraggingFile(false);
+      selectFile(event.dataTransfer?.files[0] ?? null);
+    };
+
+    window.addEventListener("dragover", handleDragOver);
+    window.addEventListener("dragleave", handleDragLeave);
+    window.addEventListener("drop", handleDrop);
+
+    return () => {
+      window.removeEventListener("dragover", handleDragOver);
+      window.removeEventListener("dragleave", handleDragLeave);
+      window.removeEventListener("drop", handleDrop);
+    };
+  }, [selectFile]);
 
   const startOver = () => {
-    setProcessFullResolution(false);
-    const previousProcessedUrl = processedWallpaperObjectUrlRef.current;
-    processedWallpaperObjectUrlRef.current = null;
-    imageProcessingDispatch({ type: "RESET_PROCESSING" });
-    colorizationDispatch({ type: "CLEAR_VALIDATION" });
-    revokeObjectUrlOnNextFrame(previousProcessedUrl);
+    setErrorMessage(null);
+    setFullResolution(false);
+    setUserFile(null);
   };
 
-  const selectedPaletteColors =
-    colorPalettes[colorSelectionState.selectedPalette].colors;
+  // Render at export size and save. Only this step touches the full image.
+  const downloadImage = async () => {
+    if (!image || activeColors.length === 0 || isExporting) return;
+
+    setIsExporting(true);
+    setErrorMessage(null);
+
+    try {
+      const source = drawToImageData(
+        image.image,
+        fullResolution ? null : MAX_PROCESSING_DIMENSION
+      );
+      const result = await colorize(source, activeColors, options);
+      const url = URL.createObjectURL(
+        await imageDataToBlob(result, exportFormat)
+      );
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `${image.file.name.replace(/\.[^/.]+$/, "")}-colorized.${
+        exportFormat === "jpeg" ? "jpg" : "png"
+      }`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error("Error exporting image:", error);
+      setErrorMessage(
+        fullResolution
+          ? "Export failed. The image may be too large for this browser at full resolution; try again with full resolution turned off."
+          : "Export failed. The image may be too large for this browser."
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const customColorInput = colors.customColorInput.trim().toLowerCase();
+  const isCustomColorInputValid = HEX_COLOR_PATTERN.test(customColorInput);
+  const isDuplicateCustomColor = customColors.includes(customColorInput);
+  const customColorInputError = isDuplicateCustomColor
+    ? "This custom color has already been added."
+    : customColorInput.length === 0 || isCustomColorInputValid
+    ? null
+    : "Enter a full 6-digit hex color like #aabbcc.";
+  const canAddCustomColor = isCustomColorInputValid && !isDuplicateCustomColor;
 
   return {
-    canvasRef,
-    heroSectionProps: {
-      selectedPalette: colorSelectionState.selectedPalette,
-      osMode: uiState.osMode,
-      onOSChange: (osMode: UIState["osMode"]) =>
-        uiDispatch({ type: "SET_OS_MODE", osMode }),
-    },
+    selectedPalette,
+    isDraggingFile,
     previewProps: {
-      wallpaperUrl: imageProcessingState.wallpaperUrl,
-      originalWallpaperUrl: imageProcessingState.originalWallpaperUrl,
-      terminalPalette: selectedPaletteColors,
-      uiHidden: uiState.uiHidden,
-      onToggleUi: () => {
-        if (!uiState.isMobile) {
-          uiDispatch({ type: "TOGGLE_UI" });
-        }
-      },
-      terminalPaletteName: colorSelectionState.selectedPalette,
-      osMode: uiState.osMode,
+      wallpaperUrl: renderedUrl ?? image?.url ?? DEFAULT_WALLPAPER,
+      originalWallpaperUrl: image?.url,
+      terminalPalette: colorPalettes[selectedPalette].colors,
+      terminalPaletteName: selectedPalette,
+      uiHidden: isMobile || desktopUiHidden || compare,
+      osMode,
+      compare,
+    },
+    toolbarProps: {
+      osMode,
+      desktopUiHidden,
+      compare,
+      canDownload: !!image && activeColors.length > 0 && !isExporting,
+      isExporting,
+      onOSChange: setOsMode,
+      onToggleDesktopUi: () => setDesktopUiHidden((hidden) => !hidden),
+      onToggleCompare: () => setCompare((on) => !on),
+      exportFormat,
+      onExportFormatChange: setExportFormat,
+      onDownload: downloadImage,
     },
     uploadPanelProps: {
-      selectedFile: imageProcessingState.selectedFile,
-      processedImage: imageProcessingState.processedImage,
-      selectedPalette: colorSelectionState.selectedPalette,
-      isProcessing: imageProcessingState.isProcessing,
-      canProcess: canProcessImage,
-      showAdvancedSettings: colorizationState.showAdvancedSettings,
-      colorizationOptions: colorizationState.options,
-      validationResult: colorizationState.validationResult,
-      processFullResolution,
-      onFileSelect: handleFileSelect,
-      onProcessImage: processImage,
-      onDownloadImage: downloadImage,
-      onStartOver: startOver,
-      onProcessFullResolutionChange: setProcessFullResolution,
-      onToggleAdvancedSettings: () =>
-        colorizationDispatch({ type: "TOGGLE_ADVANCED_SETTINGS" }),
-      onUpdateOption: (
-        key: keyof ColorizeOptions,
-        value: ColorizeOptionValue
-      ) =>
-        colorizationDispatch({ type: "UPDATE_OPTION", key, value }),
-      onResetOptions: () => colorizationDispatch({ type: "RESET_OPTIONS" }),
+      selectedFile: userFile,
+      imageSize:
+        userFile && image
+          ? {
+              width: image.image.naturalWidth,
+              height: image.image.naturalHeight,
+            }
+          : null,
+      fullResolution,
+      errorMessage,
+      onFileSelect: selectFile,
+      onRemove: startOver,
+      onFullResolutionChange: setFullResolution,
+    },
+    modePickerProps: {
+      mode: options.mode,
+      thumbnails: modeThumbnails,
+      onChange: (mode: ColorizeMode) => {
+        setOptions((current) => ({ ...current, mode }));
+
+        // Bring in the new mode's suggested colors, unless the selection
+        // has been customized.
+        if (usesSuggestedColors) {
+          dispatchColors({
+            type: "SELECT_COLORS",
+            colors: [...getModeColors(selectedPalette, mode), ...activeCustomColors],
+          });
+        }
+      },
+    },
+    adjustmentsPanelProps: {
+      options,
+      showAdvancedSettings,
+      onToggleAdvancedSettings: () => setShowAdvancedSettings((shown) => !shown),
+      onUpdateOptions: (changes: Partial<ColorizeOptions>) =>
+        setOptions((current) => ({ ...current, ...changes })),
+      onResetOptions: () =>
+        // Mode and strength sit outside the collapsible group; keep them.
+        setOptions((current) => ({
+          ...DEFAULT_COLORIZE_OPTIONS,
+          mode: current.mode,
+          strength: current.strength,
+        })),
     },
     colorSelectionPanelProps: {
-      selectedPalette: colorSelectionState.selectedPalette,
-      activeColors: colorSelectionState.activeColors,
-      customColors: colorSelectionState.customColors,
-      customColorInput: colorSelectionState.customColorInput,
-      showCustomColorInput: colorSelectionState.showCustomColorInput,
+      selectedPalette,
+      activeColors,
+      customColors,
+      customColorInput: colors.customColorInput,
+      showCustomColorInput: colors.showCustomColorInput,
       customColorInputError,
       customColorPickerValue: isCustomColorInputValid
-        ? normalizedCustomColorInput
+        ? customColorInput
         : "#ffffff",
-      canAddCustomColor: isCustomColorInputValid && !isDuplicateCustomColor,
-      MAX_COLORS: maxColors,
+      canAddCustomColor,
       onPaletteChange: (palette: string) =>
-        colorSelectionDispatch({ type: "SET_PALETTE", palette }),
-      onColorSelection: handleColorSelection,
-      onAddCustomColor: addCustomColor,
-      onRemoveCustomColor: removeCustomColor,
-      onCustomColorInputChange: (input: string) =>
-        colorSelectionDispatch({
-          type: "SET_CUSTOM_COLOR_INPUT",
-          input,
+        dispatchColors({
+          type: "SET_PALETTE",
+          palette,
+          defaultColors: getModeColors(palette, options.mode),
         }),
+      onColorSelection: (color: string) =>
+        dispatchColors({ type: "TOGGLE_COLOR", color }),
+      onAddCustomColor: () => {
+        if (canAddCustomColor) {
+          dispatchColors({ type: "ADD_CUSTOM_COLOR", color: customColorInput });
+        }
+      },
+      onRemoveCustomColor: (color: string) =>
+        dispatchColors({ type: "REMOVE_CUSTOM_COLOR", color }),
+      onCustomColorInputChange: (input: string) =>
+        dispatchColors({ type: "SET_CUSTOM_COLOR_INPUT", input }),
       onToggleCustomColorInput: () =>
-        colorSelectionDispatch({ type: "TOGGLE_CUSTOM_COLOR_INPUT" }),
-      onResetColors: resetColors,
-      onSelectAllColors: selectAllColors,
+        dispatchColors({ type: "TOGGLE_CUSTOM_COLOR_INPUT" }),
+      activeSelection: usesSuggestedColors
+        ? ("default" as const)
+        : usesAllColors
+        ? ("all" as const)
+        : null,
+      onSelectDefaultColors: () =>
+        dispatchColors({
+          type: "SELECT_COLORS",
+          colors: getModeColors(selectedPalette, options.mode),
+        }),
+      onSelectAllColors: () =>
+        dispatchColors({
+          type: "SELECT_COLORS",
+          colors: [...getAllPaletteColors(selectedPalette), ...customColors],
+        }),
     },
   };
 };

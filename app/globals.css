@@ -1,19 +1,42 @@
 @import "tailwindcss";
 
+/* Defaults match the default palette (Catppuccin). The page sets these from
+   whichever palette is selected. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #1e1e2e;
+  --fg: #cdd6f4;
+  --muted: #9198b3;
+  --line: #3a3c50;
+  --panel: #2a2b3c;
+  --accent: #cba6f7;
+  --accent-ink: #111827;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-panel: var(--panel);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
+  --font-mono: var(--font-victor-mono), ui-monospace, monospace;
+}
+
+html {
+  background: var(--bg);
 }
 
 html,
 body {
-  width: 100vw;
-  height: 100vh;
   min-height: 100vh;
   margin: 0;
   padding: 0;
-  background: var(--background);
-  background-color: var(--background);
-  color: var(--foreground);
   font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

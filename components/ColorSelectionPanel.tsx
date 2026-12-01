@@ -1,6 +1,9 @@
-import type React from "react";
-import { Plus, X, Palette, RotateCcw } from "lucide-react";
-import { colorPalettes } from "../lib/colorPalettes";
+import { Check, Plus, X } from "lucide-react";
+import {
+  colorPalettes,
+  inkOn,
+  paletteFamilies,
+} from "../lib/colorPalettes";
 
 interface ColorSelectionPanelProps {
   selectedPalette: string;
@@ -11,15 +14,45 @@ interface ColorSelectionPanelProps {
   customColorInputError: string | null;
   customColorPickerValue: string;
   canAddCustomColor: boolean;
-  MAX_COLORS: number;
   onPaletteChange: (palette: string) => void;
   onColorSelection: (colorHex: string) => void;
   onAddCustomColor: () => void;
   onRemoveCustomColor: (color: string) => void;
   onCustomColorInputChange: (color: string) => void;
   onToggleCustomColorInput: () => void;
-  onResetColors: () => void;
+  // Which quick selection, if any, matches the colors in use.
+  activeSelection: "default" | "all" | null;
+  onSelectDefaultColors: () => void;
   onSelectAllColors: () => void;
+}
+
+function Swatch({
+  color,
+  label,
+  isSelected,
+  onClick,
+}: {
+  color: string;
+  label: string;
+  isSelected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={isSelected}
+      title={label}
+      className={`flex h-7 w-7 items-center justify-center rounded ${
+        isSelected
+          ? "ring-2 ring-fg ring-offset-2 ring-offset-bg"
+          : "ring-1 ring-line hover:ring-muted"
+      }`}
+      style={{ backgroundColor: color, color: inkOn(color) }}
+    >
+      {isSelected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+    </button>
+  );
 }
 
 export function ColorSelectionPanel({
@@ -31,227 +64,225 @@ export function ColorSelectionPanel({
   customColorInputError,
   customColorPickerValue,
   canAddCustomColor,
-  MAX_COLORS,
   onPaletteChange,
   onColorSelection,
   onAddCustomColor,
   onRemoveCustomColor,
   onCustomColorInputChange,
   onToggleCustomColorInput,
-  onResetColors,
+  activeSelection,
+  onSelectDefaultColors,
   onSelectAllColors,
 }: ColorSelectionPanelProps) {
-  return (
-    <div className="lg:col-span-2 space-y-8 self-start">
-      <div className="flex items-start md:items-center justify-between flex-col md:flex-row">
-        <span className="text-lg font-semibold text-slate-800 mb-4 md:mb-0 ">
-          Color Selection ({activeColors.length}/{MAX_COLORS})
-        </span>
+  const selected = colorPalettes[selectedPalette];
+  const variants =
+    paletteFamilies.find(({ name }) => name === selected.family)?.keys ?? [];
 
-        <div className="flex gap-2">
+  return (
+    <>
+      <section className="py-5">
+        <h2 className="mb-3 text-sm font-semibold">Palette</h2>
+        <div className="grid grid-cols-3 gap-2">
+          {paletteFamilies.map(({ name, keys }) => {
+            const isSelected = name === selected.family;
+            // A theme's tile shows the variant in use, or its first one.
+            const shown = isSelected ? selected : colorPalettes[keys[0]];
+
+            return (
+              <button
+                key={name}
+                onClick={() => {
+                  if (!isSelected) onPaletteChange(keys[0]);
+                }}
+                aria-pressed={isSelected}
+                className={`rounded-md border p-2 text-left transition-colors ${
+                  isSelected
+                    ? "border-fg bg-panel"
+                    : "border-line hover:border-muted"
+                }`}
+              >
+                <span className="flex h-3 overflow-hidden rounded-sm ring-1 ring-line">
+                  {Object.values(shown.colors).map((color, index) => (
+                    <span
+                      key={index}
+                      className="flex-1"
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </span>
+                <span
+                  className={`mt-1.5 block truncate text-xs ${
+                    isSelected ? "text-fg" : "text-muted"
+                  }`}
+                >
+                  {name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {variants.length > 1 && (
+          <div
+            role="group"
+            aria-label={`${selected.family} variant`}
+            className="mt-3 flex rounded-md border border-line p-0.5"
+          >
+            {variants.map((key) => (
+              <button
+                key={key}
+                onClick={() => onPaletteChange(key)}
+                aria-pressed={key === selectedPalette}
+                className={`h-8 flex-1 rounded text-xs font-medium transition-colors ${
+                  key === selectedPalette
+                    ? "bg-fg text-bg"
+                    : "text-muted hover:text-fg"
+                }`}
+              >
+                {colorPalettes[key].variant}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <p className="mt-3 text-xs text-muted">
+          Missing yours?{" "}
+          <a
+            href="https://github.com/nathanhoulamy/wallrice"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-4 hover:text-fg"
+          >
+            Add it on GitHub
+          </a>
+          .
+        </p>
+      </section>
+
+      <section className="py-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">
+            Colors in use{" "}
+            <span className="font-normal text-muted">
+              {activeColors.length}
+            </span>
+          </h2>
+          {/* Highlighted when it matches the colors in use; neither is
+              highlighted once the selection has been changed by hand. */}
+          <div
+            role="group"
+            aria-label="Quick color selection"
+            className="flex rounded-md border border-line p-0.5"
+          >
+            {(
+              [
+                ["default", "Default", "The suggested colors for this mode", onSelectDefaultColors],
+                ["all", "All", "Every color in the palette", onSelectAllColors],
+              ] as const
+            ).map(([value, label, title, onClick]) => (
+              <button
+                key={value}
+                onClick={onClick}
+                aria-pressed={activeSelection === value}
+                title={title}
+                className={`h-6 rounded px-2.5 text-xs font-medium transition-colors ${
+                  activeSelection === value
+                    ? "bg-fg text-bg"
+                    : "text-muted hover:text-fg"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {Object.entries(selected.swatches).map(
+            ([name, color]) => (
+              <Swatch
+                key={name}
+                color={color}
+                label={`${name} ${color}`}
+                isSelected={activeColors.includes(color)}
+                onClick={() => onColorSelection(color)}
+              />
+            )
+          )}
+          {customColors.map((color) => (
+            <span key={color} className="relative">
+              <Swatch
+                color={color}
+                label={`Custom color ${color}`}
+                isSelected={activeColors.includes(color)}
+                onClick={() => onColorSelection(color)}
+              />
+              <button
+                onClick={() => onRemoveCustomColor(color)}
+                aria-label={`Remove custom color ${color}`}
+                title="Remove"
+                className="absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-fg text-bg"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
           <button
             onClick={onToggleCustomColorInput}
-            className={`text-xs px-3 py-1 border rounded-lg flex items-center gap-1 transition-colors ${
-              showCustomColorInput
-                ? "bg-slate-900 text-white border-slate-900"
-                : "border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
-            }`}
-            title={
-              showCustomColorInput ? "Hide custom colors" : "Add custom colors"
-            }
+            aria-expanded={showCustomColorInput}
+            aria-label="Add a custom color"
+            title="Add a custom color"
+            className="flex h-7 w-7 items-center justify-center rounded border border-dashed border-muted/60 text-muted hover:border-fg hover:text-fg"
           >
             <Plus
-              className={`w-3 h-3 transition-transform ${
+              className={`h-4 w-4 transition-transform ${
                 showCustomColorInput ? "rotate-45" : ""
               }`}
             />
-            Custom
-          </button>
-          <button
-            onClick={onSelectAllColors}
-            className="text-xs text-black px-3 py-1 border border-slate-300 rounded-lg bg-white hover:bg-slate-50 flex items-center gap-1"
-            title="Select all available colors"
-          >
-            <Palette className="w-3 h-3" /> Select All
-          </button>
-          <button
-            onClick={onResetColors}
-            className="text-xs text-black px-3 py-1 border border-slate-300 rounded-lg bg-white hover:bg-slate-50 flex items-center gap-1"
-            title="Reset to default colors and clear custom colors"
-          >
-            <RotateCcw className="w-3 h-3" /> Reset
           </button>
         </div>
-      </div>
 
-      {/* Palette Selection */}
-      <div>
-        <select
-          value={selectedPalette}
-          onChange={(e) => onPaletteChange(e.target.value)}
-          className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
-        >
-          {Object.entries(colorPalettes).map(([key, palette]) => (
-            <option key={key} value={key}>
-              {palette.name}
-            </option>
-          ))}
-        </select>
-      </div>
+        {activeColors.length === 0 && (
+          <p className="mt-3 text-xs text-muted">
+            Pick at least one color to recolor the wallpaper.
+          </p>
+        )}
 
-      {/* Palette Colors */}
-      <div>
-        <h3 className="text-sm font-medium text-slate-700 mb-3">
-          Palette Colors
-        </h3>
-        <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
-          {Object.entries(colorPalettes[selectedPalette].colors).map(
-            ([name, colorHex]) => {
-              const isSelected = activeColors.includes(colorHex);
-              return (
-                <div key={name} className="text-center">
-                  <button
-                    onClick={() => onColorSelection(colorHex)}
-                    className={`w-12 h-12 rounded-lg border-2 transition-all relative ${
-                      isSelected
-                        ? "border-slate-900 ring-2 ring-slate-900/20 ring-offset-2"
-                        : "border-slate-200 hover:border-slate-400 hover:ring-2 hover:ring-slate-400/20 hover:ring-offset-2"
-                    }`}
-                    style={{ backgroundColor: colorHex }}
-                    title={colorHex}
-                    disabled={!isSelected && activeColors.length >= MAX_COLORS}
-                  >
-                    {isSelected && (
-                      <div className="absolute -top-1 -right-1 w-4 h-4 bg-slate-800 rounded-full flex items-center justify-center">
-                        <div className="w-2 h-2 bg-white rounded-full" />
-                      </div>
-                    )}
-                  </button>
-                  <div className="mt-2 text-xs text-slate-600 font-medium capitalize">
-                    {name}
-                  </div>
-                </div>
-              );
-            },
-          )}
-        </div>
-      </div>
-
-      {/* Tips Section */}
-      <div className="px-1">
-        <div className="text-xs text-slate-600 leading-relaxed">
-          <ul className="list-disc list-inside text-xs text-slate-600 space-y-1">
-            <li>
-              Adjust the strength slider to find the perfect balance between
-              original and colorized tones.
-            </li>
-            <li>
-              Disable &quot;Preserve Edges&quot; in advanced settings for more
-              widespread coloring.
-            </li>
-          </ul>
-          <span className="block mt-4 text-xs text-slate-500">
-            Don&apos;t see your favorite palette? Create a pull request on{" "}
-            <a
-              href="https://github.com/nathanhoulamy/wallrice"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold transition-colors"
-              style={{
-                color: colorPalettes[selectedPalette].colors.primary,
-                textDecorationColor:
-                  colorPalettes[selectedPalette].colors.primary,
-              }}
-              onMouseOver={(e) => {
-                (e.target as HTMLElement).style.color =
-                  colorPalettes[selectedPalette].colors.foreground;
-              }}
-              onMouseOut={(e) => {
-                (e.target as HTMLElement).style.color =
-                  colorPalettes[selectedPalette].colors.primary;
-              }}
-            >
-              GitHub
-            </a>{" "}
-            to add your color scheme!
-          </span>
-        </div>
-      </div>
-
-      {/* Custom Color Input - Only show when toggled */}
-      {showCustomColorInput && (
-        <div className="bg-slate-50/50 border border-slate-200 rounded-lg p-3">
-          <div className="flex gap-2">
-            <input
-              type="color"
-              value={customColorPickerValue}
-              onChange={(e) => onCustomColorInputChange(e.target.value)}
-              className="w-8 h-8 border border-slate-300 rounded cursor-pointer"
-            />
-            <input
-              type="text"
-              value={customColorInput}
-              onChange={(e) => onCustomColorInputChange(e.target.value)}
-              placeholder="#ffffff"
-              className="flex-1 bg-white border border-slate-300 rounded px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-transparent font-mono text-sm"
-            />
-            <button
-              onClick={onAddCustomColor}
-              disabled={!canAddCustomColor}
-              className="bg-slate-900 hover:bg-slate-800 text-white px-2 py-1 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Add
-            </button>
+        {showCustomColorInput && (
+          <div className="mt-4">
+            <div className="flex gap-2">
+              <input
+                type="color"
+                aria-label="Pick a custom color"
+                value={customColorPickerValue}
+                onChange={(e) => onCustomColorInputChange(e.target.value)}
+                className="h-9 w-9 cursor-pointer rounded-md border border-line bg-transparent"
+              />
+              <input
+                type="text"
+                value={customColorInput}
+                onChange={(e) => onCustomColorInputChange(e.target.value)}
+                placeholder="#ffffff"
+                aria-label="Custom color hex value"
+                aria-invalid={!!customColorInputError}
+                className="h-9 min-w-0 flex-1 rounded-md border border-line bg-transparent px-3 font-mono text-sm"
+              />
+              <button
+                onClick={onAddCustomColor}
+                disabled={!canAddCustomColor}
+                className="h-9 rounded-md bg-fg px-4 text-sm text-bg disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Add
+              </button>
+            </div>
+            {customColorInputError && (
+              <p role="alert" className="mt-2 text-xs">
+                {customColorInputError}
+              </p>
+            )}
           </div>
-          {customColorInputError && (
-            <p className="mt-2 text-sm text-red-600">{customColorInputError}</p>
-          )}
-        </div>
-      )}
-
-      {/* Custom Colors */}
-      {customColors.length > 0 && (
-        <div>
-          <h3 className="text-sm font-medium text-slate-700 mb-3">
-            Custom Colors
-          </h3>
-          <div className="grid grid-cols-6 sm:grid-cols-8 gap-3">
-            {customColors.map((color) => {
-              const isSelected = activeColors.includes(color);
-              return (
-                <div key={color} className="text-center relative">
-                  <button
-                    onClick={() => onColorSelection(color)}
-                    className={`w-12 h-12 rounded-lg border-2 transition-all relative ${
-                      isSelected
-                        ? "border-slate-900 ring-2 ring-slate-900/20 ring-offset-2"
-                        : "border-slate-200 hover:border-slate-400 hover:ring-2 hover:ring-slate-400/20 hover:ring-offset-2"
-                    }`}
-                    style={{ backgroundColor: color }}
-                    title={color}
-                    disabled={!isSelected && activeColors.length >= MAX_COLORS}
-                  >
-                    {isSelected && (
-                      <div className="absolute -top-1 -right-1 w-4 h-4 bg-slate-800 rounded-full flex items-center justify-center">
-                        <div className="w-2 h-2 bg-white rounded-full" />
-                      </div>
-                    )}
-                  </button>
-                  <button
-                    onClick={() => onRemoveCustomColor(color)}
-                    className="absolute -top-1 -left-1 w-4 h-4 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-xs transition-colors z-10"
-                  >
-                    <X className="w-2 h-2" />
-                  </button>
-                  <div className="mt-2 text-xs text-slate-600 font-medium">
-                    {color.substring(0, 7)}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </section>
+    </>
   );
 }

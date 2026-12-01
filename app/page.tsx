@@ -1,52 +1,84 @@
 "use client";
 
+import type React from "react";
+import { useEffect } from "react";
 import { MacBookPreview } from "../components/MacBookPreview";
-import { HeroSection } from "../components/HeroSection";
+import { Header } from "../components/Header";
+import { PreviewToolbar } from "../components/PreviewToolbar";
 import { ImageUploadPanel } from "../components/ImageUploadPanel";
 import { ColorSelectionPanel } from "../components/ColorSelectionPanel";
+import { AdjustmentsPanel } from "../components/AdjustmentsPanel";
+import { ModePicker } from "../components/ModePicker";
 import { Footer } from "../components/Footer";
-import { ComparisonPreview } from "../components/ComparisonPreview";
 import { useWallriceController } from "../hooks/useWallriceController";
+import { colorPalettes, inkOn } from "../lib/colorPalettes";
 
-export default function ModernImageColorizer() {
+// The page takes its colors from the selected palette: the tool is riced
+// with the same theme it applies to the wallpaper.
+const chromeVariables = (paletteName: string) => {
+  const { background, foreground, primary } = colorPalettes[paletteName].colors;
+  const mix = (amount: number) =>
+    `color-mix(in oklab, ${foreground} ${amount}%, ${background})`;
+
+  return {
+    "--bg": background,
+    "--fg": foreground,
+    "--muted": mix(64),
+    "--line": mix(16),
+    "--panel": mix(7),
+    "--accent": primary,
+    "--accent-ink": inkOn(primary),
+  } as React.CSSProperties;
+};
+
+export default function WallRice() {
   const {
-    canvasRef,
-    heroSectionProps,
+    selectedPalette,
+    isDraggingFile,
     previewProps,
+    toolbarProps,
     uploadPanelProps,
     colorSelectionPanelProps,
+    adjustmentsPanelProps,
+    modePickerProps,
   } = useWallriceController();
 
+  // Match the area outside the page (overscroll, scrollbar gutter) too.
+  useEffect(() => {
+    document.documentElement.style.backgroundColor =
+      colorPalettes[selectedPalette].colors.background;
+  }, [selectedPalette]);
+
   return (
-    <div className="min-h-screen bg-background">
-      <HeroSection {...heroSectionProps} />
-
-      {/* MacBook Preview */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 relative">
-        <div className="relative">
+    <div
+      className="min-h-screen bg-bg text-fg"
+      style={chromeVariables(selectedPalette)}
+    >
+      <Header />
+      <main className="mx-auto max-w-[1500px] lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
+        {/* The preview stays in view while the controls scroll. */}
+        <div className="sticky top-0 z-30 border-b border-line bg-bg px-4 py-4 lg:self-start lg:border-b-0 lg:px-10 lg:py-8">
           <MacBookPreview {...previewProps} />
+          <PreviewToolbar {...toolbarProps} />
+          <ModePicker {...modePickerProps} className="mt-4 hidden lg:grid" />
         </div>
-      </div>
-
-      {/* Main Control Panel */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 pt-8 border-t border-slate-200 mt-8">
-        <div className="grid lg:grid-cols-3 gap-12 lg:gap-16">
+        <aside className="divide-y divide-line px-4 lg:border-l lg:border-line lg:px-8">
           <ImageUploadPanel {...uploadPanelProps} />
-          <div className="lg:col-span-2 space-y-8">
-            <ColorSelectionPanel {...colorSelectionPanelProps} />
-            {previewProps.originalWallpaperUrl &&
-              uploadPanelProps.processedImage && (
-                <ComparisonPreview
-                  originalImageUrl={previewProps.originalWallpaperUrl}
-                  processedImageUrl={uploadPanelProps.processedImage}
-                />
-              )}
+          <ColorSelectionPanel {...colorSelectionPanelProps} />
+          <AdjustmentsPanel
+            {...adjustmentsPanelProps}
+            modePickerProps={modePickerProps}
+          />
+        </aside>
+      </main>
+      <Footer />
+      {isDraggingFile && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-bg/85 p-6">
+          <div className="flex h-full w-full items-center justify-center rounded-xl border-2 border-dashed border-accent text-lg font-medium">
+            Drop your wallpaper to recolor it
           </div>
         </div>
-      </div>
-
-      <canvas ref={canvasRef} style={{ display: "none" }} />
-      <Footer />
+      )}
     </div>
   );
 }
