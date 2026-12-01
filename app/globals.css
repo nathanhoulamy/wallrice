@@ -1,13 +1,24 @@
 @import "tailwindcss";
 
+/* Neutral chrome. The page overrides these with the selected palette. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #ffffff;
+  --fg: #0f172a;
+  --muted: #5b6577;
+  --line: #e2e8f0;
+  --panel: #f6f7f9;
+  --accent: #0f172a;
+  --accent-ink: #ffffff;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-panel: var(--panel);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
   --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
   --font-mono: var(--font-victor-mono), ui-monospace, monospace;
 }
@@ -17,7 +28,10 @@ body {
   min-height: 100vh;
   margin: 0;
   padding: 0;
-  background: var(--background);
-  color: var(--foreground);
   font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

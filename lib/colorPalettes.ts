@@ -177,3 +177,19 @@ export const colorPalettes: Record<string, ColorPalette> = {
     },
   },
 };
+
+const relativeLuminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
+
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+// Dark or light ink, whichever reads better on the given color.
+export const inkOn = (hex: string) =>
+  relativeLuminance(hex) > 0.4 ? "#111827" : "#ffffff";

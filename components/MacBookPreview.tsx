@@ -2,7 +2,6 @@
 
 import { useState, useRef } from "react";
 import type React from "react";
-import { Eye, EyeOff, ImageIcon, Palette } from "lucide-react";
 import { GlassDock } from "./LiquidGlass";
 import { LinuxPolybar } from "./preview/LinuxPolybar";
 import { LinuxTerminal } from "./preview/LinuxTerminal";
@@ -15,26 +14,27 @@ import type { TerminalPalette } from "./preview/types";
 import type { OSMode } from "../lib/reducers";
 
 interface MacBookPreviewProps {
-  wallpaperUrl?: string;
-  terminalPalette?: TerminalPalette;
-  uiHidden?: boolean;
-  onToggleUi?: () => void;
-  osMode?: OSMode;
+  wallpaperUrl: string;
   originalWallpaperUrl?: string;
+  terminalPalette?: TerminalPalette;
   terminalPaletteName?: string;
+  uiHidden: boolean;
+  osMode: OSMode;
+  compare: boolean;
 }
 
 export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
-  wallpaperUrl = "/wallpaper.png",
-  terminalPalette,
-  uiHidden = false,
-  onToggleUi,
-  terminalPaletteName,
-  osMode = "macos",
+  wallpaperUrl,
   originalWallpaperUrl,
+  terminalPalette,
+  terminalPaletteName,
+  uiHidden,
+  osMode,
+  compare,
 }) => {
-  const [isHovered, setIsHovered] = useState(false);
-  const [isShowingOriginal, setIsShowingOriginal] = useState(false);
+  // Position of the before/after divider, in percent from the left.
+  const [split, setSplit] = useState(50);
+  const showSplit = compare && !!originalWallpaperUrl;
 
   const screenRef = useRef<HTMLDivElement>(null);
 
@@ -55,11 +55,8 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
   });
 
   return (
-    <div
-      className="relative w-full max-w-4xl mx-auto"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
+    // Never taller than the viewport, so the controls beside it stay in view.
+    <div className="relative mx-auto w-full lg:max-w-[calc((100vh-15rem)*16/9)]">
       {/* MacBook Frame */}
       <div className="relative bg-gradient-to-b from-gray-300 to-gray-400 rounded-t-xl p-1 shadow-2xl">
         {/* Screen Bezel */}
@@ -70,20 +67,39 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
             ref={screenRef}
           >
             <div
-              className="absolute inset-0 bg-cover bg-center transition-opacity duration-200"
-              style={{
-                backgroundImage: `url(${wallpaperUrl})`,
-                opacity: isShowingOriginal && originalWallpaperUrl ? 0 : 1,
-              }}
+              className="absolute inset-0 bg-cover bg-center"
+              style={{ backgroundImage: `url(${wallpaperUrl})` }}
             />
-            {originalWallpaperUrl && (
-              <div
-                className="absolute inset-0 bg-cover bg-center transition-opacity duration-200"
-                style={{
-                  backgroundImage: `url(${originalWallpaperUrl})`,
-                  opacity: isShowingOriginal ? 1 : 0,
-                }}
-              />
+            {showSplit && (
+              <>
+                <div
+                  className="absolute inset-0 bg-cover bg-center"
+                  style={{
+                    backgroundImage: `url(${originalWallpaperUrl})`,
+                    clipPath: `inset(0 ${100 - split}% 0 0)`,
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute inset-y-0 z-40 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.35)]"
+                  style={{ left: `${split}%` }}
+                />
+                <span className="pointer-events-none absolute left-3 top-3 z-40 rounded bg-black/60 px-2 py-1 text-xs text-white">
+                  Original
+                </span>
+                <span className="pointer-events-none absolute right-3 top-3 z-40 rounded bg-black/60 px-2 py-1 text-xs text-white">
+                  Colorized
+                </span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={split}
+                  onChange={(e) => setSplit(parseFloat(e.target.value))}
+                  aria-label="Before and after divider"
+                  className="absolute inset-0 z-50 h-full w-full cursor-ew-resize opacity-0"
+                />
+              </>
             )}
 
             {/* Render different UI based on mode */}
@@ -156,61 +172,6 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Hide UI Button and Reveal Original Button */}
-            {onToggleUi && (
-              <div
-                className={`absolute bottom-4 right-4 z-50 flex space-x-2 ${
-                  isHovered
-                    ? "opacity-100"
-                    : "opacity-0 pointer-events-none focus-within:opacity-100 focus-within:pointer-events-auto"
-                }`}
-              >
-                <button
-                  onClick={onToggleUi}
-                  className="bg-black/60 backdrop-blur-md hover:bg-black/70 text-white border border-white/20 rounded-full p-2 shadow-lg transition-all duration-300"
-                  title={uiHidden ? "Show desktop UI" : "Hide desktop UI"}
-                  aria-label={uiHidden ? "Show desktop UI" : "Hide desktop UI"}
-                  style={{
-                    boxShadow:
-                      "0 4px 12px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1)",
-                  }}
-                >
-                  {uiHidden ? (
-                    <Eye className="w-4 h-4" />
-                  ) : (
-                    <EyeOff className="w-4 h-4" />
-                  )}
-                </button>
-                {originalWallpaperUrl && (
-                  <button
-                    onClick={() => setIsShowingOriginal((v) => !v)}
-                    className="bg-black/60 backdrop-blur-md hover:bg-black/70 text-white border border-white/20 rounded-full p-2 shadow-lg transition-all duration-300"
-                    title={
-                      isShowingOriginal
-                        ? "Show colorized wallpaper"
-                        : "Show original wallpaper"
-                    }
-                    aria-label={
-                      isShowingOriginal
-                        ? "Show colorized wallpaper"
-                        : "Show original wallpaper"
-                    }
-                    style={{
-                      boxShadow:
-                        "0 4px 12px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1)",
-                    }}
-                  >
-                    {/* Better icons for original/colorized toggle */}
-                    {isShowingOriginal ? (
-                      <Palette className="w-4 h-4" />
-                    ) : (
-                      <ImageIcon className="w-4 h-4" />
-                    )}
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </div>
       </div>

@@ -66,7 +66,12 @@ const getPreviewEdges = (preview: ImageData) => {
 };
 
 export const useWallriceController = () => {
-  const [file, setFile] = useState<File | null>(null);
+  // The built-in sample is colorized like any upload, so the page is a live
+  // demo before the user adds their own wallpaper.
+  const [sampleFile, setSampleFile] = useState<File | null>(null);
+  const [userFile, setUserFile] = useState<File | null>(null);
+  const file = userFile ?? sampleFile;
+  const [compare, setCompare] = useState(false);
   const [loaded, setLoaded] = useState<LoadedImage | null>(null);
   const [rendered, setRendered] = useState<{
     source: LoadedImage;
@@ -100,6 +105,27 @@ export const useWallriceController = () => {
     image && rendered?.source === image && activeColors.length > 0
       ? rendered.url
       : null;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch(DEFAULT_WALLPAPER)
+      .then((response) => response.blob())
+      .then((blob) => {
+        if (!cancelled) {
+          setSampleFile(
+            new File([blob], "wallrice-sample.png", { type: blob.type })
+          );
+        }
+      })
+      .catch(() => {
+        // Without the sample the static default wallpaper stays up.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Decode the selected file once.
   useEffect(() => {
@@ -206,13 +232,13 @@ export const useWallriceController = () => {
 
     setErrorMessage(null);
     setFullResolution(false);
-    setFile(nextFile);
+    setUserFile(nextFile);
   };
 
   const startOver = () => {
     setErrorMessage(null);
     setFullResolution(false);
-    setFile(null);
+    setUserFile(null);
   };
 
   // Render at export size and save. Only this step touches the full image.
@@ -259,43 +285,50 @@ export const useWallriceController = () => {
   const canAddCustomColor = isCustomColorInputValid && !isDuplicateCustomColor;
 
   return {
-    heroSectionProps: {
-      selectedPalette,
-      osMode,
-      onOSChange: setOsMode,
-    },
+    selectedPalette,
     previewProps: {
       wallpaperUrl: renderedUrl ?? image?.url ?? DEFAULT_WALLPAPER,
       originalWallpaperUrl: image?.url,
       terminalPalette: colorPalettes[selectedPalette].colors,
       terminalPaletteName: selectedPalette,
-      uiHidden: isMobile || desktopUiHidden,
-      onToggleUi: () => {
-        if (!isMobile) setDesktopUiHidden((hidden) => !hidden);
-      },
+      uiHidden: isMobile || desktopUiHidden || compare,
       osMode,
+      compare,
+    },
+    toolbarProps: {
+      osMode,
+      desktopUiHidden,
+      compare,
+      canDownload: !!image && activeColors.length > 0 && !isExporting,
+      isExporting,
+      onOSChange: setOsMode,
+      onToggleDesktopUi: () => setDesktopUiHidden((hidden) => !hidden),
+      onToggleCompare: () => setCompare((on) => !on),
+      onDownload: downloadImage,
     },
     uploadPanelProps: {
-      selectedFile: file,
-      imageSize: image
-        ? { width: image.image.naturalWidth, height: image.image.naturalHeight }
-        : null,
-      selectedPalette,
-      hasColors: activeColors.length > 0,
-      isExporting,
+      selectedFile: userFile,
+      imageSize:
+        userFile && image
+          ? {
+              width: image.image.naturalWidth,
+              height: image.image.naturalHeight,
+            }
+          : null,
       fullResolution,
       errorMessage,
-      showAdvancedSettings,
-      options,
       onFileSelect: selectFile,
-      onDownloadImage: downloadImage,
-      onStartOver: startOver,
+      onRemove: startOver,
       onFullResolutionChange: setFullResolution,
+    },
+    adjustmentsPanelProps: {
+      options,
+      showAdvancedSettings,
       onToggleAdvancedSettings: () => setShowAdvancedSettings((shown) => !shown),
       onUpdateOptions: (changes: Partial<ColorizeOptions>) =>
         setOptions((current) => ({ ...current, ...changes })),
       onResetOptions: () =>
-        // The mode lives outside the advanced panel, so a reset keeps it.
+        // Mode and strength sit outside the collapsible group; keep them.
         setOptions((current) => ({
           ...DEFAULT_COLORIZE_OPTIONS,
           mode: current.mode,
@@ -346,9 +379,5 @@ export const useWallriceController = () => {
           ],
         }),
     },
-    comparisonProps:
-      image && renderedUrl
-        ? { originalImageUrl: image.url, processedImageUrl: renderedUrl }
-        : null,
   };
 };
