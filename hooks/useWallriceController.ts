@@ -32,10 +32,21 @@ const MOBILE_QUERY = "(max-width: 767px)";
 const READ_ERROR =
   "This image could not be read. Your browser may not support the format; try a PNG, JPEG, or WebP file.";
 
-// The theme's signature colors: what a recolor uses unless told otherwise.
-const getCoreColors = (paletteName: string) => [
-  ...new Set(Object.values(colorPalettes[paletteName].colors)),
-];
+// The suggested colors for each mode, so a theme looks right without any
+// picking. Tone Map reads best with two accents (one for the darker tones,
+// one for the lighter). Palette Map and Poster use all six signature colors.
+const getModeColors = (paletteName: string, mode: ColorizeMode) => {
+  const { colors } = colorPalettes[paletteName];
+
+  return mode === "toneMap"
+    ? [colors.primary, colors.secondary]
+    : [...new Set(Object.values(colors))];
+};
+
+const THUMBNAIL_MODES = ["toneMap", "paletteMap", "poster"] as const;
+
+const sameColors = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((color) => b.includes(color));
 
 const getAllPaletteColors = (paletteName: string) => [
   ...new Set(Object.values(colorPalettes[paletteName].swatches)),
@@ -89,7 +100,7 @@ export const useWallriceController = () => {
 
   const [colors, dispatchColors] = useReducer(colorSelectionReducer, {
     selectedPalette: DEFAULT_PALETTE,
-    activeColors: getCoreColors(DEFAULT_PALETTE),
+    activeColors: getModeColors(DEFAULT_PALETTE, DEFAULT_COLORIZE_OPTIONS.mode),
     customColors: [],
     customColorInput: "#ffffff",
     showCustomColorInput: false,
@@ -205,19 +216,40 @@ export const useWallriceController = () => {
     })();
   }, [image, activeColors, options]);
 
+  // Whether the palette part of the selection is still the current mode's
+  // suggestion. Custom colors are the user's own and do not count.
+  const activeCustomColors = activeColors.filter((color) =>
+    customColors.includes(color)
+  );
+  const usesSuggestedColors = sameColors(
+    activeColors.filter((color) => !customColors.includes(color)),
+    getModeColors(selectedPalette, options.mode)
+  );
+  // What a mode would render with if it were chosen now.
+  const colorsForMode = (mode: ColorizeMode) =>
+    usesSuggestedColors
+      ? [...getModeColors(selectedPalette, mode), ...activeCustomColors]
+      : activeColors;
+
   // A small render of the wallpaper in each mode, for the mode picker.
   const { strength, saturation, contrast, brightness } = options;
+  // As a string, so the effect below reruns only when the colors change.
+  const thumbnailColors = JSON.stringify(THUMBNAIL_MODES.map(colorsForMode));
 
   useEffect(() => {
-    if (!image || activeColors.length === 0) return;
+    if (!image) return;
 
     let cancelled = false;
 
     (async () => {
       const thumbnails: Partial<Record<ColorizeMode, string>> = {};
 
-      for (const mode of ["toneMap", "paletteMap", "poster"] as const) {
-        const result = await colorize(image.thumbnail, activeColors, {
+      const colorsByMode: string[][] = JSON.parse(thumbnailColors);
+
+      for (const [index, mode] of THUMBNAIL_MODES.entries()) {
+        if (colorsByMode[index].length === 0) continue;
+
+        const result = await colorize(image.thumbnail, colorsByMode[index], {
           mode,
           strength,
           saturation,
@@ -233,7 +265,7 @@ export const useWallriceController = () => {
     return () => {
       cancelled = true;
     };
-  }, [image, activeColors, strength, saturation, contrast, brightness]);
+  }, [image, thumbnailColors, strength, saturation, contrast, brightness]);
 
   // Release a preview URL shortly after it has been replaced.
   useEffect(() => {
@@ -353,8 +385,18 @@ export const useWallriceController = () => {
     modePickerProps: {
       mode: options.mode,
       thumbnails: modeThumbnails,
-      onChange: (mode: ColorizeMode) =>
-        setOptions((current) => ({ ...current, mode })),
+      onChange: (mode: ColorizeMode) => {
+        setOptions((current) => ({ ...current, mode }));
+
+        // Bring in the new mode's suggested colors, unless the selection
+        // has been customized.
+        if (usesSuggestedColors) {
+          dispatchColors({
+            type: "SELECT_COLORS",
+            colors: [...getModeColors(selectedPalette, mode), ...activeCustomColors],
+          });
+        }
+      },
     },
     adjustmentsPanelProps: {
       options,
@@ -385,7 +427,7 @@ export const useWallriceController = () => {
         dispatchColors({
           type: "SET_PALETTE",
           palette,
-          defaultColors: getCoreColors(palette),
+          defaultColors: getModeColors(palette, options.mode),
         }),
       onColorSelection: (color: string) =>
         dispatchColors({ type: "TOGGLE_COLOR", color }),
@@ -400,10 +442,10 @@ export const useWallriceController = () => {
         dispatchColors({ type: "SET_CUSTOM_COLOR_INPUT", input }),
       onToggleCustomColorInput: () =>
         dispatchColors({ type: "TOGGLE_CUSTOM_COLOR_INPUT" }),
-      onSelectCoreColors: () =>
+      onSelectDefaultColors: () =>
         dispatchColors({
           type: "SELECT_COLORS",
-          colors: getCoreColors(selectedPalette),
+          colors: getModeColors(selectedPalette, options.mode),
         }),
       onSelectAllColors: () =>
         dispatchColors({

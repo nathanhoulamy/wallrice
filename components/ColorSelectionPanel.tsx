@@ -20,7 +20,7 @@ interface ColorSelectionPanelProps {
   onRemoveCustomColor: (color: string) => void;
   onCustomColorInputChange: (color: string) => void;
   onToggleCustomColorInput: () => void;
-  onSelectCoreColors: () => void;
+  onSelectDefaultColors: () => void;
   onSelectAllColors: () => void;
 }
 
@@ -71,7 +71,7 @@ export function ColorSelectionPanel({
   onRemoveCustomColor,
   onCustomColorInputChange,
   onToggleCustomColorInput,
-  onSelectCoreColors,
+  onSelectDefaultColors,
   onSelectAllColors,
 }: ColorSelectionPanelProps) {
   const selected = colorPalettes[selectedPalette];
@@ -169,11 +169,11 @@ export function ColorSelectionPanel({
           </h2>
           <div className="flex gap-3">
             <button
-              onClick={onSelectCoreColors}
+              onClick={onSelectDefaultColors}
               className={textButtonClass}
-              title="The theme's six signature colors"
+              title="The suggested colors for this mode"
             >
-              Core
+              Default
             </button>
             <button
               onClick={onSelectAllColors}
