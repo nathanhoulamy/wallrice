@@ -24,7 +24,7 @@ import {
 } from "../lib/imageColorizer";
 import { colorSelectionReducer, type OSMode } from "../lib/reducers";
 
-// Photo by Andrew Ridley on Unsplash (https://unsplash.com/photos/Kt5hRENuotI).
+// Photo by Paul E. Harrer on Unsplash (https://unsplash.com/photos/TI-B-TNYJMU).
 const DEFAULT_WALLPAPER = "/wallpaper.jpg";
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/;
 const MOBILE_QUERY = "(max-width: 767px)";

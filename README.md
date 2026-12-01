@@ -118,4 +118,4 @@ This project is licensed under the GNU General Public License v3.0 - see the [LI
 - Color palettes inspired by popular terminal and editor themes.
 - The Arch Linux ricing community.
 - macOS design inspiration from Apple Inc.
-- Sample wallpaper: photo by [Andrew Ridley](https://unsplash.com/photos/Kt5hRENuotI) on Unsplash.
+- Sample wallpaper: photo by [Paul E. Harrer](https://unsplash.com/photos/TI-B-TNYJMU) on Unsplash.
