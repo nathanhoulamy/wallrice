@@ -227,6 +227,10 @@ export const useWallriceController = () => {
     activeColors.filter((color) => !customColors.includes(color)),
     getModeColors(selectedPalette, options.mode)
   );
+  const usesAllColors = sameColors(
+    activeColors.filter((color) => !customColors.includes(color)),
+    getAllPaletteColors(selectedPalette)
+  );
   // What a mode would render with if it were chosen now.
   const colorsForMode = (mode: ColorizeMode) =>
     usesSuggestedColors
@@ -444,6 +448,11 @@ export const useWallriceController = () => {
         dispatchColors({ type: "SET_CUSTOM_COLOR_INPUT", input }),
       onToggleCustomColorInput: () =>
         dispatchColors({ type: "TOGGLE_CUSTOM_COLOR_INPUT" }),
+      activeSelection: usesSuggestedColors
+        ? ("default" as const)
+        : usesAllColors
+        ? ("all" as const)
+        : null,
       onSelectDefaultColors: () =>
         dispatchColors({
           type: "SELECT_COLORS",

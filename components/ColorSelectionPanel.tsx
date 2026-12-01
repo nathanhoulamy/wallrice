@@ -20,12 +20,11 @@ interface ColorSelectionPanelProps {
   onRemoveCustomColor: (color: string) => void;
   onCustomColorInputChange: (color: string) => void;
   onToggleCustomColorInput: () => void;
+  // Which quick selection, if any, matches the colors in use.
+  activeSelection: "default" | "all" | null;
   onSelectDefaultColors: () => void;
   onSelectAllColors: () => void;
 }
-
-const textButtonClass =
-  "text-xs text-muted underline underline-offset-4 hover:text-fg";
 
 function Swatch({
   color,
@@ -71,6 +70,7 @@ export function ColorSelectionPanel({
   onRemoveCustomColor,
   onCustomColorInputChange,
   onToggleCustomColorInput,
+  activeSelection,
   onSelectDefaultColors,
   onSelectAllColors,
 }: ColorSelectionPanelProps) {
@@ -160,28 +160,40 @@ export function ColorSelectionPanel({
       </section>
 
       <section className="py-5">
-        <div className="mb-3 flex items-baseline justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">
             Colors in use{" "}
             <span className="font-normal text-muted">
               {activeColors.length}
             </span>
           </h2>
-          <div className="flex gap-3">
-            <button
-              onClick={onSelectDefaultColors}
-              className={textButtonClass}
-              title="The suggested colors for this mode"
-            >
-              Default
-            </button>
-            <button
-              onClick={onSelectAllColors}
-              className={textButtonClass}
-              title="Every color in the palette"
-            >
-              All
-            </button>
+          {/* Highlighted when it matches the colors in use; neither is
+              highlighted once the selection has been changed by hand. */}
+          <div
+            role="group"
+            aria-label="Quick color selection"
+            className="flex rounded-md border border-line p-0.5"
+          >
+            {(
+              [
+                ["default", "Default", "The suggested colors for this mode", onSelectDefaultColors],
+                ["all", "All", "Every color in the palette", onSelectAllColors],
+              ] as const
+            ).map(([value, label, title, onClick]) => (
+              <button
+                key={value}
+                onClick={onClick}
+                aria-pressed={activeSelection === value}
+                title={title}
+                className={`h-6 rounded px-2.5 text-xs font-medium transition-colors ${
+                  activeSelection === value
+                    ? "bg-fg text-bg"
+                    : "text-muted hover:text-fg"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
