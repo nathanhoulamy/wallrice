@@ -171,7 +171,7 @@ export function ColorSelectionPanel({
             <button
               onClick={onSelectCoreColors}
               className={textButtonClass}
-              title="Background, text, and one of each hue"
+              title="The theme's six signature colors"
             >
               Core
             </button>

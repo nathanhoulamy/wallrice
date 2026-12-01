@@ -13,12 +13,12 @@ const modes: Array<{ value: ColorizeMode; label: string; description: string }> 
     {
       value: "paletteMap",
       label: "Palette Map",
-      description: "Each area shifts to its nearest color. Most natural.",
+      description: "Each area moves toward its nearest theme color.",
     },
     {
       value: "toneMap",
       label: "Tone Map",
-      description: "Lightness picks the color. Best with two or three colors.",
+      description: "Lightness picks the color. Bolder, like a duotone.",
     },
     {
       value: "moodMatch",

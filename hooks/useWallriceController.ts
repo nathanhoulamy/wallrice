@@ -32,6 +32,11 @@ const MOBILE_QUERY = "(max-width: 767px)";
 const READ_ERROR =
   "This image could not be read. Your browser may not support the format; try a PNG, JPEG, or WebP file.";
 
+// The theme's signature colors: what a recolor uses unless told otherwise.
+const getCoreColors = (paletteName: string) => [
+  ...new Set(Object.values(colorPalettes[paletteName].colors)),
+];
+
 const getAllPaletteColors = (paletteName: string) => [
   ...new Set(Object.values(colorPalettes[paletteName].swatches)),
 ];
@@ -84,7 +89,7 @@ export const useWallriceController = () => {
 
   const [colors, dispatchColors] = useReducer(colorSelectionReducer, {
     selectedPalette: DEFAULT_PALETTE,
-    activeColors: colorPalettes[DEFAULT_PALETTE].core,
+    activeColors: getCoreColors(DEFAULT_PALETTE),
     customColors: [],
     customColorInput: "#ffffff",
     showCustomColorInput: false,
@@ -380,7 +385,7 @@ export const useWallriceController = () => {
         dispatchColors({
           type: "SET_PALETTE",
           palette,
-          defaultColors: colorPalettes[palette].core,
+          defaultColors: getCoreColors(palette),
         }),
       onColorSelection: (color: string) =>
         dispatchColors({ type: "TOGGLE_COLOR", color }),
@@ -398,7 +403,7 @@ export const useWallriceController = () => {
       onSelectCoreColors: () =>
         dispatchColors({
           type: "SELECT_COLORS",
-          colors: colorPalettes[selectedPalette].core,
+          colors: getCoreColors(selectedPalette),
         }),
       onSelectAllColors: () =>
         dispatchColors({

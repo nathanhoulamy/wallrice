@@ -25,8 +25,8 @@ WallRice uses a locally-executed image processing engine powered by the browser'
 
 Three modes are available:
 
-- **Palette Map** (default): keeps the image's lightness and shifts each area toward the nearest selected palette colors. The most natural result for photos.
-- **Tone Map**: treats the palette as a gradient from dark to light and picks each color by lightness. Bold, like a poster.
+- **Palette Map** (default): moves each area toward the theme color nearest to it, in both hue and lightness, so shadows take on the theme's background tone.
+- **Tone Map**: treats the selected colors as a smooth gradient from dark to light and picks each color by lightness. Bolder, like a duotone.
 - **Mood Match**: Tone Map, with the image's lightness range remapped into the palette's range.
 
 The live preview runs on a downscaled copy of the image; the full-size render happens on download. Images larger than 4096px on their longest side are resized on export, with an option to keep the full resolution.
@@ -65,7 +65,7 @@ The live preview runs on a downscaled copy of the image; the full-size render ha
 ## How to Use
 
 1.  **Add a Wallpaper**: Drop an image on the upload area or click to browse.
-2.  **Choose a Palette**: Pick a theme, then a variant if it has several. Its core colors start selected: background, text, and one of each hue.
+2.  **Choose a Palette**: Pick a theme, then a variant if it has several. Its six signature colors start selected.
 3.  **Refine the Colors**: Select all of the palette, drop colors you don't want, or add custom ones.
 4.  **Adjust**: Choose a mode and set the strength. The preview updates as you go.
 5.  **Download**: Pick PNG or JPEG. The full-size image is rendered and saved.

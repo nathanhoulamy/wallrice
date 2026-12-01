@@ -82,10 +82,26 @@ test("contrast is continuous around 1", async () => {
   }
 });
 
-test("paletteMap keeps lightness, on and between grid nodes", async () => {
+test("paletteMap with a gray palette yields neutral grays", async () => {
   const out = await run(["#000000", "#ffffff"], { mode: "paletteMap" });
-  // Mid gray (128 is between nodes) stays the same neutral gray.
-  assert.deepEqual([...out.data.slice(8, 11)], [128, 128, 128]);
+  for (const i of [0, 4, 8]) {
+    const [r, g, b] = out.data.slice(i, i + 3);
+    assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 1, `pixel ${i / 4}`);
+  }
+});
+
+test("toneMap stays smooth when palette colors share a lightness", async () => {
+  // A gray ramp through six Gruvbox colors: neighbors never jump.
+  const ramp = new FakeImageData(new Uint8ClampedArray(256 * 4), 256, 1);
+  for (let v = 0; v < 256; v++) ramp.data.set([v, v, v, 255], v * 4);
+  const out = await colorize(
+    ramp as unknown as ImageData,
+    ["#282828", "#ebdbb2", "#fabd2f", "#83a598", "#fe8019", "#928374"],
+    { ...DEFAULT_COLORIZE_OPTIONS, mode: "toneMap" }
+  );
+  for (let i = 4; i < out.data.length; i++) {
+    if (i % 4 !== 3) assert.ok(Math.abs(out.data[i] - out.data[i - 4]) <= 4);
+  }
 });
 
 test("paletteMap moves a color toward the nearest palette color", async () => {
@@ -107,14 +123,10 @@ test("palette data is well formed", () => {
     for (const color of [...swatches, ...Object.values(palette.colors)]) {
       assert.match(color, hex, key);
     }
-    // Roles are part of the core selection, which is part of the palette.
+    // The signature colors are part of the palette.
     for (const [role, color] of Object.entries(palette.colors)) {
-      assert.ok(palette.core.includes(color), `${key}: ${role} is not core`);
+      assert.ok(swatches.includes(color), `${key}: ${role} is not a swatch`);
     }
-    for (const color of palette.core) {
-      assert.ok(swatches.includes(color), `${key}: ${color} is not a swatch`);
-    }
-    assert.ok(palette.core.length >= 8 && palette.core.length <= 12, key);
   }
 
   // Only themes with several variants need variant names.

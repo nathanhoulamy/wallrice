@@ -9,7 +9,13 @@ const RANGE_SAMPLE_COUNT = 50000;
 const LUT_SIZE = 4096;
 // Palette Map grid: one node every 5 sRGB levels, so nodes land on whole
 // channel values (0, 5, ... 255).
-const LIGHTNESS_MATCH_WEIGHT = 0.3;
+// Tone Map: how far (in OKLab lightness) a palette color's influence reaches.
+const TONE_BLEND_WIDTH = 0.15;
+// Palette Map: how much lightness counts when matching a pixel to palette
+// colors, and how far the result's lightness moves toward the match. The
+// pull is what makes shadows take on the theme's background tone.
+const LIGHTNESS_MATCH_WEIGHT = 0.6;
+const LIGHTNESS_PULL = 0.4;
 const GRID_STEP = 5;
 const GRID_SIZE = 255 / GRID_STEP + 1;
 
@@ -186,42 +192,27 @@ const createPalette = (selectedColors: string[]): OklabColor[] =>
     .map((hex) => rgbToOklab(...hexToRgb(hex)))
     .sort((a, b) => a[0] - b[0]);
 
-// The palette as a gradient over lightness: the color for a lightness is
-// the straight OKLab blend of the two palette stops around it, with the
-// lightness itself kept. Blending in OKLab (not around the hue wheel) means
-// every in-between color lies between two palette colors, so no hue shows
-// up that the palette does not contain.
+// The palette as a smooth gradient over lightness. Each lightness takes a
+// blend of the palette colors near it in lightness (a Gaussian kernel), and
+// keeps its own lightness. Colors of similar lightness melt into each other,
+// so the gradient has no sudden hue changes and smooth areas such as skies
+// stay smooth, however many colors are selected.
 const mapByTone = (lightness: number, palette: OklabColor[]): OklabColor => {
-  if (palette.length === 1) {
-    const [targetL, targetA, targetB] = palette[0];
-    const ratio = Math.min(lightness / Math.max(targetL, 0.01), 1);
+  let total = 0;
+  let a = 0;
+  let b = 0;
 
-    return [lightness, targetA * ratio, targetB * ratio];
+  for (const color of palette) {
+    const distance = (lightness - color[0]) / TONE_BLEND_WIDTH;
+    // The small floor keeps the nearest color in charge far from every stop.
+    const weight = Math.exp(-0.5 * distance * distance) + 1e-12;
+
+    total += weight;
+    a += color[1] * weight;
+    b += color[2] * weight;
   }
 
-  const clampedLightness = clamp(
-    lightness,
-    palette[0][0],
-    palette[palette.length - 1][0]
-  );
-  let lower = palette[0];
-  let upper = palette[1];
-
-  for (let j = 0; j < palette.length - 1; j++) {
-    lower = palette[j];
-    upper = palette[j + 1];
-
-    if (clampedLightness <= upper[0]) break;
-  }
-
-  const range = upper[0] - lower[0];
-  const amount = range === 0 ? 0 : (clampedLightness - lower[0]) / range;
-
-  return [
-    lightness,
-    lower[1] + (upper[1] - lower[1]) * amount,
-    lower[2] + (upper[2] - lower[2]) * amount,
-  ];
+  return [lightness, a / total, b / total];
 };
 
 const getLightnessRange = (data: Uint8ClampedArray): LightnessRange => {
@@ -333,8 +324,8 @@ export const colorize = async (
     }
   }
 
-  // Palette Map: keep each pixel's lightness and pull its chroma toward
-  // nearby palette colors, weighted by perceptual distance. The mapping is
+  // Palette Map: move each pixel toward the palette colors nearest to it,
+  // weighted by perceptual distance. The mapping is
   // precomputed on a grid over sRGB and read back with trilinear
   // interpolation, so its cost does not grow with the palette size.
   let grid: Float32Array | null = null;
@@ -359,11 +350,9 @@ export const colorize = async (
           let totalWeight = 0;
           let weightedA = 0;
           let weightedB = 0;
+          let weightedL = 0;
 
           for (const color of palette) {
-            // Lightness counts for little in the match: the pixel keeps its
-            // own lightness anyway, and a dark green should still find the
-            // palette's green even when that green is much brighter.
             const deltaL = (L - color[0]) * LIGHTNESS_MATCH_WEIGHT;
             const deltaA = a - color[1];
             const deltaB = b - color[2];
@@ -374,9 +363,14 @@ export const colorize = async (
             totalWeight += weight;
             weightedA += color[1] * weight;
             weightedB += color[2] * weight;
+            weightedL += color[0] * weight;
           }
 
-          finish(L, weightedA / totalWeight, weightedB / totalWeight);
+          finish(
+            L + (weightedL / totalWeight - L) * LIGHTNESS_PULL,
+            weightedA / totalWeight,
+            weightedB / totalWeight
+          );
           grid.set(rgb, offset);
           offset += 3;
         }
