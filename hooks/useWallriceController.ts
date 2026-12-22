@@ -10,8 +10,14 @@ import {
 } from "react";
 import {
   colorPalettes,
-  parseHexColors,
+  CUSTOM_PALETTE,
+  CUSTOM_PALETTE_FALLBACK,
   DEFAULT_PALETTE,
+  paletteColorsToHexList,
+  parseHexColors,
+  type CustomPaletteColors,
+  type PaletteColorRole,
+  type PaletteColors,
 } from "../lib/colorPalettes";
 import {
   colorize,
@@ -45,15 +51,16 @@ const READ_ERROR =
 // and the accents color the tones between. Palette Map also uses the third
 // accent, but not the grey: it is near most photo colors and takes over.
 // Poster uses all six, since its flat areas need the grey for the midtones.
-const getModeColors = (paletteName: string, mode: ColorizeMode) => {
-  const { background, primary, secondary, accent, foreground, muted } =
-    colorPalettes[paletteName].colors;
-
-  return {
+const getModeColors = (colors: PaletteColors, mode: ColorizeMode) => {
+  const { background, primary, secondary, accent, foreground, muted } = colors;
+  const selected = {
     toneMap: [background, primary, secondary, foreground],
     paletteMap: [background, primary, secondary, accent, foreground],
     poster: [background, primary, secondary, accent, foreground, muted],
   }[mode];
+
+  // A custom palette may repeat a color; each color only counts once.
+  return [...new Set(selected)];
 };
 
 // How long the inputs must hold still before the mode thumbnails re-render, so
@@ -63,8 +70,9 @@ const THUMBNAIL_DELAY_MS = 150;
 const sameColors = (a: string[], b: string[]) =>
   a.length === b.length && a.every((color) => b.includes(color));
 
-const getAllPaletteColors = (paletteName: string) =>
-  Object.values(colorPalettes[paletteName].colors);
+const getAllPaletteColors = (colors: PaletteColors) => [
+  ...new Set(paletteColorsToHexList(colors)),
+];
 
 const subscribeToMobileQuery = (onChange: () => void) => {
   const query = window.matchMedia(MOBILE_QUERY);
@@ -114,12 +122,23 @@ export const useWallriceController = () => {
 
   const [colors, dispatchColors] = useReducer(colorSelectionReducer, {
     selectedPalette: DEFAULT_PALETTE,
-    activeColors: getModeColors(DEFAULT_PALETTE, DEFAULT_COLORIZE_OPTIONS.mode),
+    customPalette: null,
+    activeColors: getModeColors(
+      colorPalettes[DEFAULT_PALETTE].colors,
+      DEFAULT_COLORIZE_OPTIONS.mode
+    ),
     customColors: [],
     customColorInput: "#ffffff",
     showCustomColorInput: false,
   });
-  const { selectedPalette, activeColors, customColors } = colors;
+  const { selectedPalette, customPalette, activeColors, customColors } = colors;
+  const isCustomPalette = selectedPalette === CUSTOM_PALETTE;
+  // The six colors of whichever palette is in use, preset or custom. Empty
+  // custom fields fall back to the default Catppuccin palette.
+  const selectedColors: PaletteColors = isCustomPalette
+    ? { ...CUSTOM_PALETTE_FALLBACK, ...(customPalette ?? {}) }
+    : colorPalettes[selectedPalette]?.colors ??
+      colorPalettes[DEFAULT_PALETTE].colors;
 
   // State from a previous file is ignored until the new one catches up.
   const image = loaded?.file === file ? loaded : null;
@@ -136,22 +155,41 @@ export const useWallriceController = () => {
   // Open with the look the link asks for. The page is prerendered with the
   // default palette, so this has to wait until it is running in the browser.
   useEffect(() => {
-    const { palette, mode } = readThemeLink(window.location.search);
+    const { palette, mode, customPalette: linkedCustomPalette } =
+      readThemeLink(window.location.search);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once; the address is not known while prerendering
     setOptions((current) => ({ ...current, mode }));
-    dispatchColors({
-      type: "SET_PALETTE",
-      palette,
-      defaultColors: getModeColors(palette, mode),
-    });
+
+    if (palette === CUSTOM_PALETTE && linkedCustomPalette) {
+      dispatchColors({
+        type: "SET_CUSTOM_PALETTE_COLORS",
+        colors: linkedCustomPalette,
+        defaultColors: getModeColors(
+          { ...CUSTOM_PALETTE_FALLBACK, ...linkedCustomPalette },
+          mode
+        ),
+      });
+    } else {
+      dispatchColors({
+        type: "SET_PALETTE",
+        palette,
+        defaultColors: getModeColors(colorPalettes[palette].colors, mode),
+      });
+    }
   }, []);
 
-  const updateThemeLink = (palette: string, mode: ColorizeMode) =>
+  const updateThemeLink = (
+    palette: string,
+    mode: ColorizeMode,
+    linkedColors: CustomPaletteColors | null = isCustomPalette
+      ? customPalette
+      : null
+  ) =>
     window.history.replaceState(
       null,
       "",
-      withThemeLink(window.location.href, palette, mode)
+      withThemeLink(window.location.href, palette, mode, linkedColors)
     );
 
   useEffect(() => {
@@ -259,16 +297,16 @@ export const useWallriceController = () => {
     activeCustomColors.length === activeColors.length;
   const usesSuggestedColors = sameColors(
     activeColors.filter((color) => !customColors.includes(color)),
-    getModeColors(selectedPalette, options.mode)
+    getModeColors(selectedColors, options.mode)
   );
   const usesAllColors = sameColors(
     activeColors.filter((color) => !customColors.includes(color)),
-    getAllPaletteColors(selectedPalette)
+    getAllPaletteColors(selectedColors)
   );
   // What a mode would render with if it were chosen now.
   const colorsForMode = (mode: ColorizeMode) =>
     usesSuggestedColors
-      ? [...getModeColors(selectedPalette, mode), ...activeCustomColors]
+      ? [...getModeColors(selectedColors, mode), ...activeCustomColors]
       : activeColors;
 
   // A small render of the wallpaper in each mode, for the mode picker.
@@ -378,7 +416,7 @@ export const useWallriceController = () => {
 
       if (pastedColors.length > 1) {
         event.preventDefault();
-        dispatchColors({ type: "SET_CUSTOM_PALETTE", colors: pastedColors });
+        dispatchColors({ type: "SET_PASTED_PALETTE", colors: pastedColors });
       } else if (
         pastedColors.length === 1 &&
         // A single color pasted into the hex field belongs there.
@@ -448,13 +486,14 @@ export const useWallriceController = () => {
 
   return {
     selectedPalette,
+    selectedColors,
     isDraggingFile,
     previewProps: {
       wallpaperUrl: image?.url ?? DEFAULT_WALLPAPER,
       renderedPreview,
       originalWallpaperUrl: image?.url,
-      terminalPalette: colorPalettes[selectedPalette].colors,
-      terminalPaletteName: selectedPalette,
+      terminalPalette: selectedColors,
+      terminalPaletteName: isCustomPalette ? "custom" : selectedPalette,
       uiHidden: isMobile || desktopUiHidden || compare,
       isPortrait,
       osMode,
@@ -501,7 +540,7 @@ export const useWallriceController = () => {
         if (usesSuggestedColors) {
           dispatchColors({
             type: "SELECT_COLORS",
-            colors: [...getModeColors(selectedPalette, mode), ...activeCustomColors],
+            colors: [...getModeColors(selectedColors, mode), ...activeCustomColors],
           });
         }
       },
@@ -522,6 +561,9 @@ export const useWallriceController = () => {
     },
     colorSelectionPanelProps: {
       selectedPalette,
+      selectedColors,
+      customPalette,
+      isCustomPalette,
       activeColors,
       customColors,
       customColorInput: colors.customColorInput,
@@ -532,12 +574,39 @@ export const useWallriceController = () => {
         : "#ffffff",
       canAddCustomColor,
       onPaletteChange: (palette: string) => {
+        if (palette === CUSTOM_PALETTE) {
+          const nextPalette = customPalette ?? {};
+          const nextColors = {
+            ...CUSTOM_PALETTE_FALLBACK,
+            ...nextPalette,
+          };
+
+          dispatchColors({
+            type: "USE_CUSTOM_PALETTE",
+            defaultColors: getModeColors(nextColors, options.mode),
+          });
+          updateThemeLink(CUSTOM_PALETTE, options.mode, nextPalette);
+          return;
+        }
+
         dispatchColors({
           type: "SET_PALETTE",
           palette,
-          defaultColors: getModeColors(palette, options.mode),
+          defaultColors: getModeColors(
+            colorPalettes[palette].colors,
+            options.mode
+          ),
         });
-        updateThemeLink(palette, options.mode);
+        updateThemeLink(palette, options.mode, null);
+      },
+      onCustomPaletteColorChange: (role: PaletteColorRole, color: string) => {
+        if (!customPalette) return;
+
+        dispatchColors({ type: "UPDATE_CUSTOM_PALETTE_COLOR", role, color });
+        updateThemeLink(CUSTOM_PALETTE, options.mode, {
+          ...customPalette,
+          [role]: color,
+        });
       },
       onColorSelection: (color: string) =>
         dispatchColors({ type: "TOGGLE_COLOR", color }),
@@ -557,12 +626,17 @@ export const useWallriceController = () => {
       onSelectDefaultColors: () =>
         dispatchColors({
           type: "SELECT_COLORS",
-          colors: getModeColors(selectedPalette, options.mode),
+          colors: getModeColors(selectedColors, options.mode),
         }),
       onSelectAllColors: () =>
         dispatchColors({
           type: "SELECT_COLORS",
-          colors: [...getAllPaletteColors(selectedPalette), ...customColors],
+          colors: [
+            ...new Set([
+              ...getAllPaletteColors(selectedColors),
+              ...customColors,
+            ]),
+          ],
         }),
     },
   };
