@@ -42,14 +42,18 @@ const READ_ERROR =
 // The suggested colors for each mode, so a theme looks right without any
 // picking. Tone Map reads best with the background, two accents, and the
 // text color: shadows and highlights stay in the theme's own dark and light,
-// and the accents color the tones between. Palette Map and Poster use all
-// six signature colors.
+// and the accents color the tones between. Palette Map also uses the third
+// accent, but not the grey: it is near most photo colors and takes over.
+// Poster uses all six, since its flat areas need the grey for the midtones.
 const getModeColors = (paletteName: string, mode: ColorizeMode) => {
-  const { colors } = colorPalettes[paletteName];
+  const { background, primary, secondary, accent, foreground, muted } =
+    colorPalettes[paletteName].colors;
 
-  return mode === "toneMap"
-    ? [colors.background, colors.primary, colors.secondary, colors.foreground]
-    : [...new Set(Object.values(colors))];
+  return {
+    toneMap: [background, primary, secondary, foreground],
+    paletteMap: [background, primary, secondary, accent, foreground],
+    poster: [background, primary, secondary, accent, foreground, muted],
+  }[mode];
 };
 
 // How long the inputs must hold still before the mode thumbnails re-render, so
@@ -59,9 +63,8 @@ const THUMBNAIL_DELAY_MS = 150;
 const sameColors = (a: string[], b: string[]) =>
   a.length === b.length && a.every((color) => b.includes(color));
 
-const getAllPaletteColors = (paletteName: string) => [
-  ...new Set(Object.values(colorPalettes[paletteName].swatches)),
-];
+const getAllPaletteColors = (paletteName: string) =>
+  Object.values(colorPalettes[paletteName].colors);
 
 const subscribeToMobileQuery = (onChange: () => void) => {
   const query = window.matchMedia(MOBILE_QUERY);
@@ -549,11 +552,8 @@ export const useWallriceController = () => {
         dispatchColors({ type: "SET_CUSTOM_COLOR_INPUT", input }),
       onToggleCustomColorInput: () =>
         dispatchColors({ type: "TOGGLE_CUSTOM_COLOR_INPUT" }),
-      activeSelection: usesSuggestedColors
-        ? ("default" as const)
-        : usesAllColors
-        ? ("all" as const)
-        : null,
+      usesSuggestedColors,
+      usesAllColors,
       onSelectDefaultColors: () =>
         dispatchColors({
           type: "SELECT_COLORS",

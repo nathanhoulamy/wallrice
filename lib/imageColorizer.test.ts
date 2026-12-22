@@ -67,8 +67,8 @@ test("toneMap with a black-to-white palette yields neutral grays", async () => {
     const [r, g, b] = out.data.slice(i, i + 3);
     assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 1, `pixel ${i / 4}`);
   }
-  // Mid gray keeps its lightness.
-  assert.ok(Math.abs(out.data[8] - 128) <= 1);
+  // Black and white already span every tone, so mid gray barely moves.
+  assert.ok(Math.abs(out.data[8] - 128) <= 8);
 });
 
 test("toneMap pulls hue toward the palette and keeps light/dark order", async () => {
@@ -94,18 +94,31 @@ test("paletteMap with a gray palette yields neutral grays", async () => {
   }
 });
 
-test("toneMap stays smooth when palette colors share a lightness", async () => {
-  // A gray ramp through six Gruvbox colors: neighbors never jump (a band
-  // would be a step of 30 or more).
+test("toneMap with all of a theme's colors is smooth and ends on its darkest and lightest", async () => {
   const ramp = new FakeImageData(new Uint8ClampedArray(256 * 4), 256, 1);
   for (let v = 0; v < 256; v++) ramp.data.set([v, v, v, 255], v * 4);
-  const out = await colorize(
-    ramp as unknown as ImageData,
-    ["#282828", "#ebdbb2", "#fabd2f", "#83a598", "#fe8019", "#928374"],
-    { ...DEFAULT_COLORIZE_OPTIONS, mode: "toneMap" }
-  );
-  for (let i = 4; i < out.data.length; i++) {
-    if (i % 4 !== 3) assert.ok(Math.abs(out.data[i] - out.data[i - 4]) <= 8);
+
+  for (const [key, palette] of Object.entries(colorPalettes)) {
+    const colors = Object.values(palette.colors);
+    const { data } = await colorize(ramp as unknown as ImageData, colors, {
+      ...DEFAULT_COLORIZE_OPTIONS,
+      mode: "toneMap",
+    });
+
+    // Steps this size only happen in a channel close to 0, where they are too
+    // small to see. A visible band is a jump of 30 or more.
+    for (let i = 4; i < data.length; i++) {
+      if (i % 4 !== 3) assert.ok(Math.abs(data[i] - data[i - 4]) <= 24, key);
+    }
+
+    const lumas = colors.map((hex) =>
+      luma(
+        Uint8ClampedArray.from([1, 3, 5], (at) => parseInt(hex.slice(at, at + 2), 16)),
+        0
+      )
+    );
+    assert.ok(Math.abs(luma(data, 0) - Math.min(...lumas)) <= 40, key);
+    assert.ok(Math.abs(luma(data, 255 * 4) - Math.max(...lumas)) <= 40, key);
   }
 });
 
@@ -122,16 +135,10 @@ test("palette data is well formed", () => {
   assert.ok(colorPalettes[DEFAULT_PALETTE]);
 
   for (const [key, palette] of Object.entries(colorPalettes)) {
-    const swatches = Object.values(palette.swatches);
+    const colors = Object.values(palette.colors);
 
-    assert.ok(swatches.length >= 6, key);
-    for (const color of [...swatches, ...Object.values(palette.colors)]) {
-      assert.match(color, hex, key);
-    }
-    // The signature colors are part of the palette.
-    for (const [role, color] of Object.entries(palette.colors)) {
-      assert.ok(swatches.includes(color), `${key}: ${role} is not a swatch`);
-    }
+    for (const color of colors) assert.match(color, hex, key);
+    assert.equal(new Set(colors).size, 6, `${key} repeats a color`);
   }
 
   // Only themes with several variants need variant names.
@@ -154,8 +161,8 @@ test("ink is readable on every palette color", () => {
   };
 
   // 4.2 is the best either ink can do on the least helpful mid-tones.
-  for (const [key, { swatches }] of Object.entries(colorPalettes)) {
-    for (const color of Object.values(swatches)) {
+  for (const [key, { colors }] of Object.entries(colorPalettes)) {
+    for (const color of Object.values(colors)) {
       assert.ok(contrast(inkOn(color), color) >= 4.2, `${key} ${color}`);
     }
   }

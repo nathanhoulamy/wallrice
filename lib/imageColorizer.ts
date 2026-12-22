@@ -3,17 +3,26 @@
 
 const PROCESSING_TIME_BUDGET_MS = 12;
 const YIELD_CHECK_ROW_INTERVAL = 8;
-// Tone Map and Mood Match output depends only on source lightness, so the
-// whole color pipeline is precomputed per lightness step.
+// Tone Map output depends only on source lightness, so the whole color
+// pipeline is precomputed per lightness step.
 const LUT_SIZE = 4096;
-// Palette Map grid: one node every 5 sRGB levels, so nodes land on whole
-// channel values (0, 5, ... 255).
 const RANGE_SAMPLE_COUNT = 50000;
+// Tone Map: how far lightness moves from the photo's own to the theme's. The
+// rest keeps some of the photo's depth.
+const TONE_PULL = 0.8;
+// Below this lightness difference between the selected colors the pull fades
+// out, or a pick of two similar accents would flatten the photo.
+const FULL_PULL_SPAN = 0.35;
+// A hazy photo gets at most this much more contrast when it is fitted to the
+// theme; more would bring out noise and banding.
+const MAX_STRETCH = 1.5;
 // Palette Map: how much lightness counts when matching a pixel to palette
 // colors, and how far the result's lightness moves toward the match. The
 // pull is what makes shadows take on the theme's background tone.
 const LIGHTNESS_MATCH_WEIGHT = 0.6;
 const LIGHTNESS_PULL = 0.4;
+// Palette Map and Poster grid: one node every 5 sRGB levels, so nodes land on
+// whole channel values (0, 5, ... 255).
 const GRID_STEP = 5;
 const GRID_SIZE = 255 / GRID_STEP + 1;
 
@@ -223,12 +232,33 @@ const getLightnessRange = (data: Uint8ClampedArray): LightnessRange => {
   return max - min < 0.05 ? { min: 0, max: 1 } : { min, max };
 };
 
+// Fits a lightness to the palette: the photo's darkest tones land on the
+// darkest color and its lightest on the lightest, so shadows match the theme's
+// background instead of going black.
+const fitLightness = (
+  lightness: number,
+  palette: OklabColor[],
+  range: LightnessRange
+) => {
+  const dark = palette[0][0];
+  const light = palette[palette.length - 1][0];
+  const used = range.max - range.min;
+  const width = Math.min(light - dark, used * MAX_STRETCH);
+  const center = clamp(
+    (range.min + range.max) / 2,
+    dark + width / 2,
+    light - width / 2
+  );
+
+  return center + (clamp((lightness - range.min) / used, 0, 1) - 0.5) * width;
+};
+
 // The palette as a gradient over lightness: the selected colors, ordered
 // from dark to light, are spread evenly across the image's lightness range.
 // Every color gets its own share of the tones (shadows one color, midtones
 // another, highlights a third), and because the stops are evenly spaced no
-// two sit close enough together to band. Each pixel keeps its own lightness
-// and takes the gradient's hue and chroma.
+// two sit close enough together to band. Each pixel takes the gradient's hue
+// and chroma, and its lightness moves most of the way to the theme's range.
 const mapByTone = (
   lightness: number,
   palette: OklabColor[],
@@ -240,9 +270,11 @@ const mapByTone = (
   const lower = palette[Math.floor(position)];
   const upper = palette[Math.min(Math.floor(position) + 1, palette.length - 1)];
   const amount = position - Math.floor(position);
+  const span = palette[palette.length - 1][0] - palette[0][0];
+  const pull = TONE_PULL * Math.min(1, span / FULL_PULL_SPAN);
 
   return [
-    lightness,
+    lightness + (fitLightness(lightness, palette, range) - lightness) * pull,
     lower[1] + (upper[1] - lower[1]) * amount,
     lower[2] + (upper[2] - lower[2]) * amount,
   ];
@@ -392,9 +424,12 @@ export const colorize = async (
             const deltaL = (L - color[0]) * LIGHTNESS_MATCH_WEIGHT;
             const deltaA = a - color[1];
             const deltaB = b - color[2];
+            // Squared once more, so the nearest color clearly leads. With a
+            // softer falloff opposite hues average out to grey.
             const weight =
               1 /
-              (deltaL * deltaL + deltaA * deltaA + deltaB * deltaB + 0.0004);
+              (deltaL * deltaL + deltaA * deltaA + deltaB * deltaB + 0.0004) **
+                2;
 
             totalWeight += weight;
             weightedA += color[1] * weight;

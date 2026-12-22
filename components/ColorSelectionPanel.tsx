@@ -21,7 +21,8 @@ interface ColorSelectionPanelProps {
   onCustomColorInputChange: (color: string) => void;
   onToggleCustomColorInput: () => void;
   // Which quick selection, if any, matches the colors in use.
-  activeSelection: "default" | "all" | null;
+  usesSuggestedColors: boolean;
+  usesAllColors: boolean;
   onSelectDefaultColors: () => void;
   onSelectAllColors: () => void;
 }
@@ -70,7 +71,8 @@ export function ColorSelectionPanel({
   onRemoveCustomColor,
   onCustomColorInputChange,
   onToggleCustomColorInput,
-  activeSelection,
+  usesSuggestedColors,
+  usesAllColors,
   onSelectDefaultColors,
   onSelectAllColors,
 }: ColorSelectionPanelProps) {
@@ -167,8 +169,8 @@ export function ColorSelectionPanel({
               {activeColors.length}
             </span>
           </h2>
-          {/* Highlighted when it matches the colors in use; neither is
-              highlighted once the selection has been changed by hand. */}
+          {/* Highlighted when it matches the colors in use: both in Poster,
+              which suggests all six, and neither after a change by hand. */}
           <div
             role="group"
             aria-label="Quick color selection"
@@ -176,17 +178,17 @@ export function ColorSelectionPanel({
           >
             {(
               [
-                ["default", "Default", "The suggested colors for this mode", onSelectDefaultColors],
-                ["all", "All", "Every color in the palette", onSelectAllColors],
+                ["Default", "The suggested colors for this mode", usesSuggestedColors, onSelectDefaultColors],
+                ["All", "All six of the theme's colors", usesAllColors, onSelectAllColors],
               ] as const
-            ).map(([value, label, title, onClick]) => (
+            ).map(([label, title, isActive, onClick]) => (
               <button
-                key={value}
+                key={label}
                 onClick={onClick}
-                aria-pressed={activeSelection === value}
+                aria-pressed={isActive}
                 title={title}
                 className={`h-6 rounded px-2.5 text-xs font-medium transition-colors ${
-                  activeSelection === value
+                  isActive
                     ? "bg-fg text-bg"
                     : "text-muted hover:text-fg"
                 }`}
@@ -198,7 +200,7 @@ export function ColorSelectionPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {Object.entries(selected.swatches).map(
+          {Object.entries(selected.colors).map(
             ([name, color]) => (
               <Swatch
                 key={name}
