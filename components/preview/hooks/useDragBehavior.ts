@@ -5,6 +5,8 @@ import type { Position } from "../types";
 import { DIMENSIONS } from "../types";
 
 interface UseDragBehaviorProps {
+  // The area the terminal moves in. It may be scaled with a CSS transform, so
+  // positions are in its own layout pixels, not in pixels on the page.
   screenRef: React.RefObject<HTMLDivElement | null>;
   terminalType: "linux" | "macos" | "windows11";
 }
@@ -24,9 +26,8 @@ export const useDragBehavior = ({
     const setInitialPosition = () => {
       if (!screenRef.current) return;
 
-      const screenRect = screenRef.current.getBoundingClientRect();
-      const screenWidth = screenRect.width;
-      const screenHeight = screenRect.height;
+      const screenWidth = screenRef.current.clientWidth;
+      const screenHeight = screenRef.current.clientHeight;
 
       if (terminalType === "linux") {
         const terminalWidth = DIMENSIONS.LINUX_TERMINAL.WIDTH;
@@ -67,16 +68,13 @@ export const useDragBehavior = ({
       setPositionsInitialized(true);
     };
 
-    setInitialPosition();
+    if (!screenRef.current) return;
 
-    const handleResize = () => {
-      setInitialPosition();
-    };
+    // Also runs once right away.
+    const observer = new ResizeObserver(setInitialPosition);
+    observer.observe(screenRef.current);
 
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
+    return () => observer.disconnect();
   }, [screenRef, terminalType]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -96,6 +94,9 @@ export const useDragBehavior = ({
       if (!isDragging || !screenRef.current) return;
 
       const screenRect = screenRef.current.getBoundingClientRect();
+      const screenWidth = screenRef.current.clientWidth;
+      const screenHeight = screenRef.current.clientHeight;
+      const scale = screenRect.width / screenWidth;
 
       let terminalWidth: number;
       let terminalHeight: number;
@@ -108,32 +109,31 @@ export const useDragBehavior = ({
         terminalHeight = DIMENSIONS.WINDOWS11_TERMINAL.HEIGHT;
       } else {
         if (terminalRef.current) {
-          const terminalRect = terminalRef.current.getBoundingClientRect();
-          terminalWidth = terminalRect.width;
-          terminalHeight = terminalRect.height;
+          terminalWidth = terminalRef.current.offsetWidth;
+          terminalHeight = terminalRef.current.offsetHeight;
         } else {
           terminalWidth = DIMENSIONS.MAC_TERMINAL.WIDTH;
           terminalHeight = DIMENSIONS.MAC_TERMINAL.HEIGHT;
         }
       }
 
-      let newX = e.clientX - screenRect.left - dragOffset.x;
-      let newY = e.clientY - screenRect.top - dragOffset.y;
+      let newX = (e.clientX - screenRect.left - dragOffset.x) / scale;
+      let newY = (e.clientY - screenRect.top - dragOffset.y) / scale;
 
       // Constrain to screen bounds
-      newX = Math.max(0, Math.min(newX, screenRect.width - terminalWidth));
+      newX = Math.max(0, Math.min(newX, screenWidth - terminalWidth));
 
       if (terminalType === "linux") {
         newY = Math.max(
           DIMENSIONS.SPACING.TOP_MARGIN,
-          Math.min(newY, screenRect.height - terminalHeight)
+          Math.min(newY, screenHeight - terminalHeight)
         );
       } else if (terminalType === "windows11") {
         newY = Math.max(
           0,
           Math.min(
             newY,
-            screenRect.height - terminalHeight - DIMENSIONS.TASKBAR.HEIGHT
+            screenHeight - terminalHeight - DIMENSIONS.TASKBAR.HEIGHT
           )
         );
       } else {
@@ -141,7 +141,7 @@ export const useDragBehavior = ({
           DIMENSIONS.SPACING.TOP_MARGIN,
           Math.min(
             newY,
-            screenRect.height - terminalHeight - DIMENSIONS.SPACING.DOCK_MARGIN
+            screenHeight - terminalHeight - DIMENSIONS.SPACING.DOCK_MARGIN
           )
         );
       }

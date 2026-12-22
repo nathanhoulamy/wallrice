@@ -598,6 +598,7 @@ const relativeLuminance = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-// Dark or light ink, whichever reads better on the given color.
+// Dark or light ink, whichever reads better on the given color. Both have the
+// same contrast at a luminance of about 0.2.
 export const inkOn = (hex: string) =>
-  relativeLuminance(hex) > 0.4 ? "#111827" : "#ffffff";
+  relativeLuminance(hex) > 0.2 ? "#111827" : "#ffffff";

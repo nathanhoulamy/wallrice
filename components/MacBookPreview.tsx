@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 import { GlassDock } from "./LiquidGlass";
 import { LinuxPolybar } from "./preview/LinuxPolybar";
@@ -13,8 +13,14 @@ import { useDragBehavior } from "./preview/hooks/useDragBehavior";
 import type { TerminalPalette } from "./preview/types";
 import type { OSMode } from "../lib/reducers";
 
+// The desktop mock is laid out for a screen at least this wide. On a smaller
+// one the whole mock is scaled down, so its windows never run into each other.
+const DESKTOP_WIDTH = 800;
+
 interface MacBookPreviewProps {
   wallpaperUrl: string;
+  // The colorized wallpaper, drawn over the plain one once it is ready.
+  renderedPreview: ImageData | null;
   originalWallpaperUrl?: string;
   terminalPalette?: TerminalPalette;
   terminalPaletteName?: string;
@@ -25,6 +31,7 @@ interface MacBookPreviewProps {
 
 export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
   wallpaperUrl,
+  renderedPreview,
   originalWallpaperUrl,
   terminalPalette,
   terminalPaletteName,
@@ -37,26 +44,53 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
   const showSplit = compare && !!originalWallpaperUrl;
 
   const screenRef = useRef<HTMLDivElement>(null);
+  const desktopRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    if (!screenRef.current) return;
+
+    const observer = new ResizeObserver(([entry]) =>
+      setScale(Math.min(1, entry.contentRect.width / DESKTOP_WIDTH))
+    );
+    observer.observe(screenRef.current);
+
+    return () => observer.disconnect();
+  }, []);
+
+  // Pixels go straight to a canvas. Encoding them to an image first is slow
+  // while the page is busy: browsers put that work off until they are idle.
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+
+    if (!canvas || !renderedPreview) return;
+
+    canvas.width = renderedPreview.width;
+    canvas.height = renderedPreview.height;
+    canvas.getContext("2d")?.putImageData(renderedPreview, 0, 0);
+  }, [renderedPreview]);
 
   // Use drag behavior hooks for all terminal types
   const linuxDragBehavior = useDragBehavior({
-    screenRef,
+    screenRef: desktopRef,
     terminalType: "linux",
   });
 
   const macDragBehavior = useDragBehavior({
-    screenRef,
+    screenRef: desktopRef,
     terminalType: "macos",
   });
 
   const windows11DragBehavior = useDragBehavior({
-    screenRef,
+    screenRef: desktopRef,
     terminalType: "windows11",
   });
 
   return (
     // Never taller than the viewport, so the controls beside it stay in view.
-    <div className="relative mx-auto w-full lg:max-w-[calc((100vh-26rem)*16/9)]">
+    // The rem values are the height of everything else in the column.
+    <div className="relative mx-auto w-full lg:max-w-[calc((100vh-26rem)*16/9)] lg:short:max-w-[max(24rem,calc((100vh-18rem)*16/9))]">
       {/* MacBook Frame */}
       <div className="relative bg-gradient-to-b from-gray-300 to-gray-400 rounded-t-xl p-1 shadow-2xl">
         {/* Screen Bezel */}
@@ -70,6 +104,13 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
               className="absolute inset-0 bg-cover bg-center"
               style={{ backgroundImage: `url(${wallpaperUrl})` }}
             />
+            {renderedPreview && (
+              <canvas
+                ref={canvasRef}
+                aria-hidden
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            )}
             {showSplit && (
               <>
                 <div
@@ -102,75 +143,85 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
               </>
             )}
 
-            {/* Render different UI based on mode */}
-            {osMode === "linux" ? (
-              <>
-                <LinuxPolybar
-                  terminalPalette={terminalPalette}
-                  uiHidden={uiHidden}
-                />
-                <LinuxTerminal
-                  terminalPalette={terminalPalette}
-                  uiHidden={uiHidden}
-                  positionsInitialized={linuxDragBehavior.positionsInitialized}
-                  position={linuxDragBehavior.position}
-                  isDragging={linuxDragBehavior.isDragging}
-                  onMouseDown={linuxDragBehavior.handleMouseDown}
-                  terminalRef={linuxDragBehavior.terminalRef}
-                />
-              </>
-            ) : osMode === "windows11" ? (
-              <>
-                <Windows11Taskbar
-                  terminalPalette={terminalPalette}
-                  uiHidden={uiHidden}
-                />
-                <Windows11PowerShell
-                  terminalPalette={terminalPalette}
-                  uiHidden={uiHidden}
-                  positionsInitialized={
-                    windows11DragBehavior.positionsInitialized
-                  }
-                  position={windows11DragBehavior.position}
-                  isDragging={windows11DragBehavior.isDragging}
-                  onMouseDown={windows11DragBehavior.handleMouseDown}
-                  terminalRef={windows11DragBehavior.terminalRef}
-                />
-              </>
-            ) : (
-              <>
-                <MacOSMenuBar uiHidden={uiHidden} />
-                <MacOSTerminal
-                  terminalPalette={terminalPalette}
-                  terminalPaletteName={terminalPaletteName}
-                  uiHidden={uiHidden}
-                  positionsInitialized={macDragBehavior.positionsInitialized}
-                  position={macDragBehavior.position}
-                  isDragging={macDragBehavior.isDragging}
-                  onMouseDown={macDragBehavior.handleMouseDown}
-                  terminalRef={macDragBehavior.terminalRef}
-                />
-              </>
-            )}
-
-            {/* Content Area */}
-            <div className="absolute inset-0 flex items-end justify-center pb-8">
-              {osMode === "macos" && (
-                <div
-                  className={`${
-                    uiHidden ? "opacity-0 pointer-events-none" : "opacity-100"
-                  }`}
-                >
-                  <GlassDock
-                    icons={[
-                      { src: "/finder.png", alt: "Finder" },
-                      { src: "/safari.png", alt: "Safari" },
-                      { src: "/music.png", alt: "Music" },
-                      { src: "/maps.png", alt: "Maps" },
-                    ]}
+            <div
+              ref={desktopRef}
+              className="absolute left-0 top-0 origin-top-left"
+              style={{
+                width: `${100 / scale}%`,
+                height: `${100 / scale}%`,
+                transform: `scale(${scale})`,
+              }}
+            >
+              {/* Render different UI based on mode */}
+              {osMode === "linux" ? (
+                <>
+                  <LinuxPolybar
+                    terminalPalette={terminalPalette}
+                    uiHidden={uiHidden}
                   />
-                </div>
+                  <LinuxTerminal
+                    terminalPalette={terminalPalette}
+                    uiHidden={uiHidden}
+                    positionsInitialized={linuxDragBehavior.positionsInitialized}
+                    position={linuxDragBehavior.position}
+                    isDragging={linuxDragBehavior.isDragging}
+                    onMouseDown={linuxDragBehavior.handleMouseDown}
+                    terminalRef={linuxDragBehavior.terminalRef}
+                  />
+                </>
+              ) : osMode === "windows11" ? (
+                <>
+                  <Windows11Taskbar
+                    terminalPalette={terminalPalette}
+                    uiHidden={uiHidden}
+                  />
+                  <Windows11PowerShell
+                    terminalPalette={terminalPalette}
+                    uiHidden={uiHidden}
+                    positionsInitialized={
+                      windows11DragBehavior.positionsInitialized
+                    }
+                    position={windows11DragBehavior.position}
+                    isDragging={windows11DragBehavior.isDragging}
+                    onMouseDown={windows11DragBehavior.handleMouseDown}
+                    terminalRef={windows11DragBehavior.terminalRef}
+                  />
+                </>
+              ) : (
+                <>
+                  <MacOSMenuBar uiHidden={uiHidden} />
+                  <MacOSTerminal
+                    terminalPalette={terminalPalette}
+                    terminalPaletteName={terminalPaletteName}
+                    uiHidden={uiHidden}
+                    positionsInitialized={macDragBehavior.positionsInitialized}
+                    position={macDragBehavior.position}
+                    isDragging={macDragBehavior.isDragging}
+                    onMouseDown={macDragBehavior.handleMouseDown}
+                    terminalRef={macDragBehavior.terminalRef}
+                  />
+                </>
               )}
+
+              {/* Content Area */}
+              <div className="absolute inset-0 flex items-end justify-center pb-8">
+                {osMode === "macos" && (
+                  <div
+                    className={`${
+                      uiHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+                    }`}
+                  >
+                    <GlassDock
+                      icons={[
+                        { src: "/finder.png", alt: "Finder" },
+                        { src: "/safari.png", alt: "Safari" },
+                        { src: "/music.png", alt: "Music" },
+                        { src: "/maps.png", alt: "Maps" },
+                      ]}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

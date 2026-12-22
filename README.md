@@ -16,6 +16,7 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 - **Three Colorization Modes**: Tone Map, Palette Map, and Poster, each shown as a live thumbnail of your wallpaper.
 - **Before/After Comparison**: Drag a divider across the preview to compare with the original.
 - **Adjustments**: Strength, saturation, contrast, and brightness.
+- **Shareable Links**: The address keeps your palette and mode. `wallrice.xyz/?palette=gruvbox-dark` opens straight to Gruvbox.
 - **PNG or JPEG Export**: Rendered at full size when you download.
 - **Private by Design**: Images are processed in the browser and never uploaded.
 

@@ -23,7 +23,7 @@ const chromeVariables = (paletteName: string) => {
   return {
     "--bg": background,
     "--fg": foreground,
-    "--muted": mix(64),
+    "--muted": mix(80),
     "--line": mix(16),
     "--panel": mix(7),
     "--accent": primary,
@@ -56,8 +56,9 @@ export default function WallRice() {
     >
       <Header />
       <main className="mx-auto max-w-[1500px] lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
-        {/* The preview stays in view while the controls scroll. */}
-        <div className="sticky top-0 z-30 border-b border-line bg-bg px-4 py-4 lg:self-start lg:border-b-0 lg:px-10 lg:py-8">
+        {/* The preview stays in view while the controls scroll, except on a
+            landscape phone, where it would cover them. */}
+        <div className="top-0 z-30 border-b border-line bg-bg px-4 py-4 portrait:sticky lg:sticky lg:self-start lg:border-b-0 lg:px-10 lg:py-8 lg:short:py-4">
           <MacBookPreview {...previewProps} />
           <PreviewToolbar {...toolbarProps} />
           <ModePicker {...modePickerProps} className="mt-4 hidden lg:grid" />

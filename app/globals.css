@@ -5,12 +5,15 @@
 :root {
   --bg: #1e1e2e;
   --fg: #cdd6f4;
-  --muted: #9198b3;
+  --muted: #a6adc8;
   --line: #3a3c50;
   --panel: #2a2b3c;
   --accent: #cba6f7;
   --accent-ink: #111827;
 }
+
+/* Laptop screens where the preview column needs to save height. */
+@custom-variant short (@media (max-height: 799px));
 
 @theme inline {
   --color-bg: var(--bg);

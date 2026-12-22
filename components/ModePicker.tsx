@@ -52,7 +52,7 @@ export function ModePicker({
             }`}
           >
             <span
-              className="block h-16 w-full shrink-0 bg-panel bg-cover bg-center lg:h-24"
+              className="block h-16 w-full shrink-0 bg-panel bg-cover bg-center lg:h-24 lg:short:h-16"
               style={{
                 backgroundImage: thumbnails[value]
                   ? `url(${thumbnails[value]})`
@@ -67,7 +67,7 @@ export function ModePicker({
               >
                 {label}
               </span>
-              <span className="hidden text-xs text-muted lg:block">
+              <span className="hidden text-xs text-muted lg:block lg:short:hidden">
                 {description}
               </span>
             </span>

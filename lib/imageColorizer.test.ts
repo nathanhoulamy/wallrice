@@ -19,7 +19,7 @@ class FakeImageData {
 const { colorize, DEFAULT_COLORIZE_OPTIONS } = await import(
   "./imageColorizer.ts"
 );
-const { colorPalettes, paletteFamilies, DEFAULT_PALETTE } = await import(
+const { colorPalettes, inkOn, paletteFamilies, DEFAULT_PALETTE } = await import(
   "./colorPalettes.ts"
 );
 
@@ -134,6 +134,25 @@ test("palette data is well formed", () => {
   for (const { name, keys } of paletteFamilies) {
     for (const key of keys) {
       assert.equal(colorPalettes[key].variant !== "", keys.length > 1, name);
+    }
+  }
+});
+
+test("ink is readable on every palette color", () => {
+  const luminance = (hex: string) =>
+    [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+      const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+      return sum + weight * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  const contrast = (a: string, b: string) => {
+    const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  // 4.2 is the best either ink can do on the least helpful mid-tones.
+  for (const [key, { swatches }] of Object.entries(colorPalettes)) {
+    for (const color of Object.values(swatches)) {
+      assert.ok(contrast(inkOn(color), color) >= 4.2, `${key} ${color}`);
     }
   }
 });

@@ -14,6 +14,7 @@ import {
   drawToImageData,
   imageDataToBlob,
   imageDataToDataUrl,
+  COLORIZE_MODES,
   DEFAULT_COLORIZE_OPTIONS,
   MAX_PROCESSING_DIMENSION,
   PREVIEW_DIMENSION,
@@ -24,6 +25,7 @@ import {
   type ExportFormat,
 } from "../lib/imageColorizer";
 import { colorSelectionReducer, type OSMode } from "../lib/reducers";
+import { readThemeLink, withThemeLink } from "../lib/themeLink";
 
 // Photo by Paul E. Harrer on Unsplash (https://unsplash.com/photos/TI-B-TNYJMU).
 const DEFAULT_WALLPAPER = "/wallpaper.jpg";
@@ -46,7 +48,9 @@ const getModeColors = (paletteName: string, mode: ColorizeMode) => {
     : [...new Set(Object.values(colors))];
 };
 
-const THUMBNAIL_MODES = ["toneMap", "paletteMap", "poster"] as const;
+// How long the inputs must hold still before the mode thumbnails re-render, so
+// a slider drag spends its time on the preview.
+const THUMBNAIL_DELAY_MS = 150;
 
 const sameColors = (a: string[], b: string[]) =>
   a.length === b.length && a.every((color) => b.includes(color));
@@ -86,7 +90,7 @@ export const useWallriceController = () => {
   const [loaded, setLoaded] = useState<LoadedImage | null>(null);
   const [rendered, setRendered] = useState<{
     source: LoadedImage;
-    url: string;
+    result: ImageData;
   } | null>(null);
   const [options, setOptions] = useState(DEFAULT_COLORIZE_OPTIONS);
   const [fullResolution, setFullResolution] = useState(false);
@@ -112,10 +116,31 @@ export const useWallriceController = () => {
 
   // State from a previous file is ignored until the new one catches up.
   const image = loaded?.file === file ? loaded : null;
-  const renderedUrl =
+  const renderedPreview =
     image && rendered?.source === image && activeColors.length > 0
-      ? rendered.url
+      ? rendered.result
       : null;
+
+  // Open with the look the link asks for. The page is prerendered with the
+  // default palette, so this has to wait until it is running in the browser.
+  useEffect(() => {
+    const { palette, mode } = readThemeLink(window.location.search);
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once; the address is not known while prerendering
+    setOptions((current) => ({ ...current, mode }));
+    dispatchColors({
+      type: "SET_PALETTE",
+      palette,
+      defaultColors: getModeColors(palette, mode),
+    });
+  }, []);
+
+  const updateThemeLink = (palette: string, mode: ColorizeMode) =>
+    window.history.replaceState(
+      null,
+      "",
+      withThemeLink(window.location.href, palette, mode)
+    );
 
   useEffect(() => {
     let cancelled = false;
@@ -198,13 +223,7 @@ export const useWallriceController = () => {
           const result = await colorize(source.preview, jobColors, jobOptions, {
             shouldAbort: () => latestInputs.current.image !== source,
           });
-          const url = URL.createObjectURL(await imageDataToBlob(result));
-
-          // Decode before showing so the preview swaps without a blank frame.
-          const element = new Image();
-          element.src = url;
-          await element.decode();
-          setRendered({ source, url });
+          setRendered({ source, result });
         } catch (error) {
           if (error instanceof ProcessingAbortedError) continue;
 
@@ -241,19 +260,19 @@ export const useWallriceController = () => {
   // A small render of the wallpaper in each mode, for the mode picker.
   const { strength, saturation, contrast, brightness } = options;
   // As a string, so the effect below reruns only when the colors change.
-  const thumbnailColors = JSON.stringify(THUMBNAIL_MODES.map(colorsForMode));
+  const thumbnailColors = JSON.stringify(COLORIZE_MODES.map(colorsForMode));
 
   useEffect(() => {
     if (!image) return;
 
     let cancelled = false;
 
-    (async () => {
+    const timer = window.setTimeout(async () => {
       const thumbnails: Partial<Record<ColorizeMode, string>> = {};
 
       const colorsByMode: string[][] = JSON.parse(thumbnailColors);
 
-      for (const [index, mode] of THUMBNAIL_MODES.entries()) {
+      for (const [index, mode] of COLORIZE_MODES.entries()) {
         if (colorsByMode[index].length === 0) continue;
 
         const result = await colorize(image.thumbnail, colorsByMode[index], {
@@ -267,21 +286,13 @@ export const useWallriceController = () => {
       }
 
       if (!cancelled) setModeThumbnails(thumbnails);
-    })();
+    }, THUMBNAIL_DELAY_MS);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [image, thumbnailColors, strength, saturation, contrast, brightness]);
-
-  // Release a preview URL shortly after it has been replaced.
-  useEffect(() => {
-    if (!rendered) return;
-
-    return () => {
-      window.setTimeout(() => URL.revokeObjectURL(rendered.url), 1000);
-    };
-  }, [rendered]);
 
   // Only calls state setters, so it never changes between renders.
   const selectFile = useCallback((nextFile: File | null) => {
@@ -360,9 +371,10 @@ export const useWallriceController = () => {
       const link = document.createElement("a");
 
       link.href = url;
-      link.download = `${image.file.name.replace(/\.[^/.]+$/, "")}-colorized.${
-        exportFormat === "jpeg" ? "jpg" : "png"
-      }`;
+      link.download = `${image.file.name.replace(
+        /\.[^/.]+$/,
+        ""
+      )}-${selectedPalette}.${exportFormat === "jpeg" ? "jpg" : "png"}`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
@@ -391,7 +403,8 @@ export const useWallriceController = () => {
     selectedPalette,
     isDraggingFile,
     previewProps: {
-      wallpaperUrl: renderedUrl ?? image?.url ?? DEFAULT_WALLPAPER,
+      wallpaperUrl: image?.url ?? DEFAULT_WALLPAPER,
+      renderedPreview,
       originalWallpaperUrl: image?.url,
       terminalPalette: colorPalettes[selectedPalette].colors,
       terminalPaletteName: selectedPalette,
@@ -432,6 +445,7 @@ export const useWallriceController = () => {
       thumbnails: modeThumbnails,
       onChange: (mode: ColorizeMode) => {
         setOptions((current) => ({ ...current, mode }));
+        updateThemeLink(selectedPalette, mode);
 
         // Bring in the new mode's suggested colors, unless the selection
         // has been customized.
@@ -468,12 +482,14 @@ export const useWallriceController = () => {
         ? customColorInput
         : "#ffffff",
       canAddCustomColor,
-      onPaletteChange: (palette: string) =>
+      onPaletteChange: (palette: string) => {
         dispatchColors({
           type: "SET_PALETTE",
           palette,
           defaultColors: getModeColors(palette, options.mode),
-        }),
+        });
+        updateThemeLink(palette, options.mode);
+      },
       onColorSelection: (color: string) =>
         dispatchColors({ type: "TOGGLE_COLOR", color }),
       onAddCustomColor: () => {

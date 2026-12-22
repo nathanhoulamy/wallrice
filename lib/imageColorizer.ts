@@ -44,7 +44,8 @@ export const getConstrainedDimensions = (
 type Rgb = [number, number, number];
 type OklabColor = [number, number, number];
 
-export type ColorizeMode = "toneMap" | "paletteMap" | "poster";
+export const COLORIZE_MODES = ["toneMap", "paletteMap", "poster"] as const;
+export type ColorizeMode = (typeof COLORIZE_MODES)[number];
 
 export interface ColorizeOptions {
   mode: ColorizeMode;
