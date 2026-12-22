@@ -11,12 +11,12 @@ import { AdjustmentsPanel } from "../components/AdjustmentsPanel";
 import { ModePicker } from "../components/ModePicker";
 import { Footer } from "../components/Footer";
 import { useWallriceController } from "../hooks/useWallriceController";
-import { colorPalettes, inkOn } from "../lib/colorPalettes";
+import { inkOn, type PaletteColors } from "../lib/colorPalettes";
 
 // The page takes its colors from the selected palette: the tool is riced
 // with the same theme it applies to the wallpaper.
-const chromeVariables = (paletteName: string) => {
-  const { background, foreground, primary } = colorPalettes[paletteName].colors;
+const chromeVariables = (colors: PaletteColors) => {
+  const { background, foreground, primary } = colors;
   const mix = (amount: number) =>
     `color-mix(in oklab, ${foreground} ${amount}%, ${background})`;
 
@@ -33,7 +33,7 @@ const chromeVariables = (paletteName: string) => {
 
 export default function WallRice() {
   const {
-    selectedPalette,
+    selectedColors,
     isDraggingFile,
     previewProps,
     toolbarProps,
@@ -45,14 +45,13 @@ export default function WallRice() {
 
   // Match the area outside the page (overscroll, scrollbar gutter) too.
   useEffect(() => {
-    document.documentElement.style.backgroundColor =
-      colorPalettes[selectedPalette].colors.background;
-  }, [selectedPalette]);
+    document.documentElement.style.backgroundColor = selectedColors.background;
+  }, [selectedColors.background]);
 
   return (
     <div
       className="min-h-screen bg-bg text-fg"
-      style={chromeVariables(selectedPalette)}
+      style={chromeVariables(selectedColors)}
     >
       <Header />
       <main className="mx-auto max-w-[1500px] lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">

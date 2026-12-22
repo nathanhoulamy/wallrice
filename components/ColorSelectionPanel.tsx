@@ -1,12 +1,21 @@
 import { Check, Plus, X } from "lucide-react";
 import {
   colorPalettes,
+  CUSTOM_PALETTE,
   inkOn,
+  PALETTE_COLOR_ROLES,
   paletteFamilies,
+  type CustomPaletteColors,
+  type PaletteColorRole,
+  type PaletteColors,
 } from "../lib/colorPalettes";
+import { CustomPaletteEditor } from "./CustomPaletteEditor";
 
 interface ColorSelectionPanelProps {
   selectedPalette: string;
+  selectedColors: PaletteColors;
+  customPalette: CustomPaletteColors | null;
+  isCustomPalette: boolean;
   activeColors: string[];
   customColors: string[];
   customColorInput: string;
@@ -15,6 +24,7 @@ interface ColorSelectionPanelProps {
   customColorPickerValue: string;
   canAddCustomColor: boolean;
   onPaletteChange: (palette: string) => void;
+  onCustomPaletteColorChange: (role: PaletteColorRole, color: string) => void;
   onColorSelection: (colorHex: string) => void;
   onAddCustomColor: () => void;
   onRemoveCustomColor: (color: string) => void;
@@ -58,6 +68,9 @@ function Swatch({
 
 export function ColorSelectionPanel({
   selectedPalette,
+  selectedColors,
+  customPalette,
+  isCustomPalette,
   activeColors,
   customColors,
   customColorInput,
@@ -66,6 +79,7 @@ export function ColorSelectionPanel({
   customColorPickerValue,
   canAddCustomColor,
   onPaletteChange,
+  onCustomPaletteColorChange,
   onColorSelection,
   onAddCustomColor,
   onRemoveCustomColor,
@@ -76,9 +90,17 @@ export function ColorSelectionPanel({
   onSelectDefaultColors,
   onSelectAllColors,
 }: ColorSelectionPanelProps) {
-  const selected = colorPalettes[selectedPalette];
-  const variants =
-    paletteFamilies.find(({ name }) => name === selected.family)?.keys ?? [];
+  const selected = isCustomPalette ? null : colorPalettes[selectedPalette];
+  const variants = selected
+    ? paletteFamilies.find(({ name }) => name === selected.family)?.keys ?? []
+    : [];
+  // Only real custom colors preview in the tile; the placeholder gradient
+  // stays until the first field is filled in, before and after selecting it.
+  const filledCustomColors = customPalette
+    ? PALETTE_COLOR_ROLES.map((role) => customPalette[role]).filter(
+        (color): color is string => Boolean(color)
+      )
+    : [];
 
   return (
     <>
@@ -86,9 +108,10 @@ export function ColorSelectionPanel({
         <h2 className="mb-3 text-sm font-semibold">Palette</h2>
         <div className="grid grid-cols-3 gap-2">
           {paletteFamilies.map(({ name, keys }) => {
-            const isSelected = name === selected.family;
+            const isSelected = selected?.family === name;
             // A theme's tile shows the variant in use, or its first one.
-            const shown = isSelected ? selected : colorPalettes[keys[0]];
+            const shown =
+              selected && isSelected ? selected : colorPalettes[keys[0]];
 
             return (
               <button
@@ -122,29 +145,74 @@ export function ColorSelectionPanel({
               </button>
             );
           })}
+          <button
+            onClick={() => {
+              if (!isCustomPalette) onPaletteChange(CUSTOM_PALETTE);
+            }}
+            aria-pressed={isCustomPalette}
+            className={`rounded-md border p-2 text-left transition-colors ${
+              isCustomPalette
+                ? "border-fg bg-panel"
+                : "border-line hover:border-muted"
+            }`}
+          >
+            <span className="flex h-3 overflow-hidden rounded-sm ring-1 ring-line">
+              {filledCustomColors.length > 0 ? (
+                filledCustomColors.map((color, index) => (
+                  <span
+                    key={index}
+                    className="flex-1"
+                    style={{ backgroundColor: color }}
+                  />
+                ))
+              ) : (
+                <span
+                  className="h-full flex-1"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, #ef4444, #eab308, #22c55e, #3b82f6, #a855f7)",
+                  }}
+                />
+              )}
+            </span>
+            <span
+              className={`mt-1.5 block truncate text-xs ${
+                isCustomPalette ? "text-fg" : "text-muted"
+              }`}
+            >
+              Custom
+            </span>
+          </button>
         </div>
 
-        {variants.length > 1 && (
-          <div
-            role="group"
-            aria-label={`${selected.family} variant`}
-            className="mt-3 flex rounded-md border border-line p-0.5"
-          >
-            {variants.map((key) => (
-              <button
-                key={key}
-                onClick={() => onPaletteChange(key)}
-                aria-pressed={key === selectedPalette}
-                className={`h-8 flex-1 rounded text-xs font-medium transition-colors ${
-                  key === selectedPalette
-                    ? "bg-fg text-bg"
-                    : "text-muted hover:text-fg"
-                }`}
-              >
-                {colorPalettes[key].variant}
-              </button>
-            ))}
-          </div>
+        {isCustomPalette ? (
+          <CustomPaletteEditor
+            colors={customPalette ?? {}}
+            onChangeColor={onCustomPaletteColorChange}
+          />
+        ) : (
+          variants.length > 1 && (
+            <div
+              role="group"
+              aria-label={`${selected?.family} variant`}
+              className="mt-3 flex rounded-md border border-line p-0.5"
+            >
+              {variants.map((key) => (
+                <button
+                  key={key}
+                  onClick={() => onPaletteChange(key)}
+                  aria-pressed={key === selectedPalette}
+                  className={`h-8 flex-1 rounded text-xs font-medium transition-colors ${
+                    key === selectedPalette
+                      ? "bg-fg text-bg"
+                      : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {colorPalettes[key].variant}
+                </button>
+              ))}
+            </div>
+          )
         )}
 
         <p className="mt-3 text-xs text-muted">
@@ -200,17 +268,19 @@ export function ColorSelectionPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {Object.entries(selected.colors).map(
-            ([name, color]) => (
+          {PALETTE_COLOR_ROLES.map((role) => {
+            const color = selectedColors[role];
+
+            return (
               <Swatch
-                key={name}
+                key={role}
                 color={color}
-                label={`${name} ${color}`}
+                label={`${role} ${color}`}
                 isSelected={activeColors.includes(color)}
                 onClick={() => onColorSelection(color)}
               />
-            )
-          )}
+            );
+          })}
           {customColors.map((color) => (
             <span key={color} className="relative">
               <Swatch

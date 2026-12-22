@@ -12,11 +12,12 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 
 - **Live Preview**: Every change shows up right away on a macOS, Linux, or Windows 11 desktop mock, or on a phone for portrait wallpapers. A sample wallpaper is recolored before you upload anything.
 - **Theme Palettes**: 14 themes and 33 variants, each cut down to the six colors that make it recognizable. The page itself takes on the selected palette.
-- **Custom Color Selection**: Select specific colors from palettes, add your own, or paste a whole palette as hex codes.
+- **Custom Color Selection**: Pick individual colors from palettes, add your own, or paste a whole palette as hex codes.
+- **Custom Palette**: A Custom tile lets you build your own six-color palette with color pickers and hex fields. It styles the page too and is saved in the link (`?palette=custom&colors=...`).
 - **Three Colorization Modes**: Tone Map, Palette Map, and Poster, each shown as a live thumbnail of your wallpaper.
 - **Before/After Comparison**: Drag a divider across the preview to compare with the original.
 - **Adjustments**: Strength, saturation, contrast, and brightness.
-- **Shareable Links**: The address keeps your palette and mode. `wallrice.xyz/?palette=gruvbox-dark` opens straight to Gruvbox.
+- **Shareable Links**: The address keeps your palette and mode. `wallrice.xyz/?palette=gruvbox-dark` opens straight to Gruvbox, and links also keep a custom palette's colors.
 - **PNG or JPEG Export**: Rendered at full size when you download.
 - **Private by Design**: Images are processed in the browser and never uploaded.
 
@@ -66,7 +67,7 @@ The live preview runs on a downscaled copy of the image; the full-size render ha
 ## How to Use
 
 1.  **Add a Wallpaper**: Drop or paste an image anywhere on the page, or click the upload area to browse.
-2.  **Choose a Palette**: Pick a theme, then a variant if it has several. Each mode starts with a suggested selection for the theme, so there is nothing to pick.
+2.  **Choose a Palette**: Pick a theme, then a variant if it has several. Each mode starts with a suggested selection for the theme, so there is nothing to pick. For your own colors, pick **Custom** and fill in its six fields (they start empty and keep their values, including across theme switches). Empty fields fall back to the default Catppuccin palette and the filled values are saved in the link.
 3.  **Refine the Colors** (optional): Select all six colors, drop the ones you don't want, or add custom ones. Pasting a list of hex codes (or a terminal, pywal, or base16 file) uses those instead. "Default" brings the suggestion back.
 4.  **Adjust**: Choose a mode and set the strength. The preview updates as you go.
 5.  **Download**: Pick PNG or JPEG. The full-size image is rendered and saved.

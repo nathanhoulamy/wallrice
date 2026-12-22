@@ -3,23 +3,34 @@
 // six colors people know it by. Themes have many more, but recoloring with all
 // of them blurs what makes one theme different from another.
 
+export const PALETTE_COLOR_ROLES = [
+  "background",
+  "foreground",
+  "primary",
+  "secondary",
+  "accent",
+  "muted",
+] as const;
+
+export type PaletteColorRole = (typeof PALETTE_COLOR_ROLES)[number];
+
+export type PaletteColors = Record<PaletteColorRole, string>;
+
+// A custom palette may still have empty fields the user has not filled in.
+export type CustomPaletteColors = Partial<PaletteColors>;
+
 export interface ColorPalette {
   family: string;
   variant: string;
   // These recolor the wallpaper and style the interface and terminal mocks.
   // The background and foreground also set how dark and light a recolored
   // wallpaper gets.
-  colors: {
-    background: string;
-    foreground: string;
-    primary: string;
-    secondary: string;
-    accent: string;
-    muted: string;
-  };
+  colors: PaletteColors;
 }
 
 export const DEFAULT_PALETTE = "catppuccin-mocha";
+// Key for the user's own palette in the selection state and page address.
+export const CUSTOM_PALETTE = "custom";
 
 // prettier-ignore
 export const colorPalettes: Record<string, ColorPalette> = {
@@ -289,6 +300,11 @@ export const colorPalettes: Record<string, ColorPalette> = {
   },
 };
 
+// Fields left empty in a custom palette fall back to the default palette
+// (Catppuccin Mocha), the same look a blank link opens with.
+export const CUSTOM_PALETTE_FALLBACK: PaletteColors =
+  colorPalettes[DEFAULT_PALETTE].colors;
+
 // Themes in display order, each with the keys of its variants.
 export const paletteFamilies = Object.entries(colorPalettes).reduce<
   Array<{ name: string; keys: string[] }>
@@ -339,4 +355,34 @@ export const parseHexColors = (text: string) => {
   const bare = prefixed.length > 0 ? [] : find(/\b([0-9a-f]{6})\b/gi);
 
   return (bare.length > 1 ? bare : prefixed).slice(0, MAX_PASTED_COLORS);
+};
+
+// The colors of a palette in role order, with the # included for styles.
+export const paletteColorsToHexList = (colors: PaletteColors) =>
+  PALETTE_COLOR_ROLES.map((role) => colors[role]);
+
+const PALETTE_HEX_PATTERN = /^#?([0-9a-f]{6})$/i;
+
+// Reads six slots in role order for a custom palette; an empty slot is a field
+// the user has not filled in yet. Returns null when any slot is invalid.
+export const parseCustomPalette = (
+  values: string[]
+): CustomPaletteColors | null => {
+  if (values.length !== PALETTE_COLOR_ROLES.length) return null;
+
+  const colors: CustomPaletteColors = {};
+
+  for (const [index, value] of values.entries()) {
+    const trimmed = value.trim();
+
+    if (trimmed === "") continue;
+
+    const match = PALETTE_HEX_PATTERN.exec(trimmed);
+
+    if (!match) return null;
+
+    colors[PALETTE_COLOR_ROLES[index]] = `#${match[1].toLowerCase()}`;
+  }
+
+  return colors;
 };
