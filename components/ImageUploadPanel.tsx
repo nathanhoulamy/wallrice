@@ -63,7 +63,7 @@ export function ImageUploadPanel({
         ) : (
           <span className="text-sm">
             <span className="block text-fg">
-              Drop your wallpaper anywhere, or click to browse
+              Drop or paste your wallpaper, or click to browse
             </span>
             <span className="block text-xs">
               The preview shows a sample until then.

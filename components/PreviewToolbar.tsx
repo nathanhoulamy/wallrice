@@ -3,6 +3,9 @@ import type { ExportFormat } from "../lib/imageColorizer";
 import type { OSMode } from "../lib/reducers";
 
 interface PreviewToolbarProps {
+  // A portrait wallpaper is previewed on a phone, where the desktop systems do
+  // not apply.
+  isPortrait: boolean;
   osMode: OSMode;
   desktopUiHidden: boolean;
   compare: boolean;
@@ -30,6 +33,7 @@ const toggleClass = (active: boolean) =>
   }`;
 
 export function PreviewToolbar({
+  isPortrait,
   osMode,
   desktopUiHidden,
   compare,
@@ -48,7 +52,9 @@ export function PreviewToolbar({
       <div
         role="group"
         aria-label="Preview operating system"
-        className="hidden h-9 items-center rounded-md border border-line p-0.5 md:flex"
+        className={`hidden h-9 items-center rounded-md border border-line p-0.5 ${
+          isPortrait ? "" : "md:flex"
+        }`}
       >
         {systems.map((system) => (
           <button
@@ -76,7 +82,7 @@ export function PreviewToolbar({
         ) : (
           <Eye className="h-4 w-4" />
         )}
-        Desktop
+        {isPortrait ? "Lock screen" : "Desktop"}
       </button>
       <button
         onClick={onToggleCompare}

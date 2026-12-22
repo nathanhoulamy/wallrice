@@ -8,7 +8,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { colorPalettes, DEFAULT_PALETTE } from "../lib/colorPalettes";
+import {
+  colorPalettes,
+  parseHexColors,
+  DEFAULT_PALETTE,
+} from "../lib/colorPalettes";
 import {
   colorize,
   drawToImageData,
@@ -120,6 +124,11 @@ export const useWallriceController = () => {
     image && rendered?.source === image && activeColors.length > 0
       ? rendered.result
       : null;
+
+  // Shown on a phone instead of a desktop. Follows the last loaded image, so
+  // the frame does not flip back and forth while the next one decodes.
+  const isPortrait =
+    !!loaded && loaded.image.naturalHeight > loaded.image.naturalWidth;
 
   // Open with the look the link asks for. The page is prerendered with the
   // default palette, so this has to wait until it is running in the browser.
@@ -243,6 +252,8 @@ export const useWallriceController = () => {
   const activeCustomColors = activeColors.filter((color) =>
     customColors.includes(color)
   );
+  const usesOnlyCustomColors =
+    activeCustomColors.length === activeColors.length;
   const usesSuggestedColors = sameColors(
     activeColors.filter((color) => !customColors.includes(color)),
     getModeColors(selectedPalette, options.mode)
@@ -346,6 +357,39 @@ export const useWallriceController = () => {
     };
   }, [selectFile]);
 
+  // Paste an image to use it as the wallpaper, or a list of hex colors to use
+  // it as the palette.
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent) => {
+      const pastedFile = event.clipboardData?.files[0];
+
+      if (pastedFile) {
+        event.preventDefault();
+        selectFile(pastedFile);
+        return;
+      }
+
+      const pastedColors = parseHexColors(
+        event.clipboardData?.getData("text") ?? ""
+      );
+
+      if (pastedColors.length > 1) {
+        event.preventDefault();
+        dispatchColors({ type: "SET_CUSTOM_PALETTE", colors: pastedColors });
+      } else if (
+        pastedColors.length === 1 &&
+        // A single color pasted into the hex field belongs there.
+        !(event.target instanceof HTMLInputElement)
+      ) {
+        dispatchColors({ type: "ADD_CUSTOM_COLOR", color: pastedColors[0] });
+      }
+    };
+
+    window.addEventListener("paste", handlePaste);
+
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [selectFile]);
+
   const startOver = () => {
     setErrorMessage(null);
     setFullResolution(false);
@@ -374,7 +418,7 @@ export const useWallriceController = () => {
       link.download = `${image.file.name.replace(
         /\.[^/.]+$/,
         ""
-      )}-${selectedPalette}.${exportFormat === "jpeg" ? "jpg" : "png"}`;
+      )}-${usesOnlyCustomColors ? "custom" : selectedPalette}.${exportFormat === "jpeg" ? "jpg" : "png"}`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
@@ -409,10 +453,12 @@ export const useWallriceController = () => {
       terminalPalette: colorPalettes[selectedPalette].colors,
       terminalPaletteName: selectedPalette,
       uiHidden: isMobile || desktopUiHidden || compare,
+      isPortrait,
       osMode,
       compare,
     },
     toolbarProps: {
+      isPortrait,
       osMode,
       desktopUiHidden,
       compare,

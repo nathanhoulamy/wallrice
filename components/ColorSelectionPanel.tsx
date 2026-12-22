@@ -280,6 +280,9 @@ export function ColorSelectionPanel({
                 {customColorInputError}
               </p>
             )}
+            <p className="mt-2 text-xs text-muted">
+              Have a whole palette? Paste its hex codes anywhere on the page.
+            </p>
           </div>
         )}
       </section>

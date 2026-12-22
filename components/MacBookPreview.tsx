@@ -9,6 +9,7 @@ import { MacOSMenuBar } from "./preview/MacOSMenuBar";
 import { MacOSTerminal } from "./preview/MacOSTerminal";
 import { Windows11Taskbar } from "./preview/Windows11Taskbar";
 import { Windows11PowerShell } from "./preview/Windows11PowerShell";
+import { PhoneLockScreen } from "./preview/PhoneLockScreen";
 import { useDragBehavior } from "./preview/hooks/useDragBehavior";
 import type { TerminalPalette } from "./preview/types";
 import type { OSMode } from "../lib/reducers";
@@ -25,6 +26,8 @@ interface MacBookPreviewProps {
   terminalPalette?: TerminalPalette;
   terminalPaletteName?: string;
   uiHidden: boolean;
+  // Portrait wallpapers are shown on a phone.
+  isPortrait: boolean;
   osMode: OSMode;
   compare: boolean;
 }
@@ -36,6 +39,7 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
   terminalPalette,
   terminalPaletteName,
   uiHidden,
+  isPortrait,
   osMode,
   compare,
 }) => {
@@ -90,14 +94,32 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
   return (
     // Never taller than the viewport, so the controls beside it stay in view.
     // The rem values are the height of everything else in the column.
-    <div className="relative mx-auto w-full lg:max-w-[calc((100vh-26rem)*16/9)] lg:short:max-w-[max(24rem,calc((100vh-18rem)*16/9))]">
-      {/* MacBook Frame */}
-      <div className="relative bg-gradient-to-b from-gray-300 to-gray-400 rounded-t-xl p-1 shadow-2xl">
+    <div
+      className={`relative mx-auto ${
+        isPortrait
+          ? "w-fit"
+          : "w-full lg:max-w-[calc((100vh-26rem)*16/9)] lg:short:max-w-[max(24rem,calc((100vh-18rem)*16/9))]"
+      }`}
+    >
+      {/* MacBook or phone frame */}
+      <div
+        className={`relative bg-gradient-to-b from-gray-300 to-gray-400 shadow-2xl ${
+          isPortrait ? "rounded-[1.75rem] p-0.5" : "rounded-t-xl p-1"
+        }`}
+      >
         {/* Screen Bezel */}
-        <div className="bg-black rounded-lg p-2 relative overflow-hidden">
+        <div
+          className={`bg-black relative overflow-hidden ${
+            isPortrait ? "rounded-[1.625rem] p-1.5" : "rounded-lg p-2"
+          }`}
+        >
           {/* Screen Content */}
           <div
-            className="w-full aspect-[16/9] rounded-md relative overflow-hidden"
+            className={`relative overflow-hidden ${
+              isPortrait
+                ? "aspect-[9/19.5] h-[45vh] rounded-[1.25rem] max-lg:landscape:h-[80vh] lg:h-[calc(100vh-27rem)] lg:max-h-[45rem] lg:short:h-[max(13rem,calc(100vh-19rem))]"
+                : "aspect-[16/9] w-full rounded-md"
+            }`}
             ref={screenRef}
           >
             <div
@@ -143,9 +165,13 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
               </>
             )}
 
+            {isPortrait && !uiHidden && <PhoneLockScreen />}
+
             <div
               ref={desktopRef}
-              className="absolute left-0 top-0 origin-top-left"
+              className={`absolute left-0 top-0 origin-top-left ${
+                isPortrait ? "hidden" : ""
+              }`}
               style={{
                 width: `${100 / scale}%`,
                 height: `${100 / scale}%`,
@@ -228,7 +254,9 @@ export const MacBookPreview: React.FC<MacBookPreviewProps> = ({
       </div>
 
       {/* MacBook Base */}
-      <div className="bg-gradient-to-b from-gray-400 to-gray-500 h-3 rounded-b-3xl shadow-lg"></div>
+      {!isPortrait && (
+        <div className="bg-gradient-to-b from-gray-400 to-gray-500 h-3 rounded-b-3xl shadow-lg"></div>
+      )}
     </div>
   );
 };

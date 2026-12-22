@@ -10,9 +10,9 @@ Visit the live site: [wallrice.xyz](https://wallrice.xyz)
 
 ## Features
 
-- **Live Preview**: Every change shows up right away on a macOS, Linux, or Windows 11 desktop mock. A sample wallpaper is recolored before you upload anything.
+- **Live Preview**: Every change shows up right away on a macOS, Linux, or Windows 11 desktop mock, or on a phone for portrait wallpapers. A sample wallpaper is recolored before you upload anything.
 - **Full Color Palettes**: 14 themes and 33 variants, each with its complete official palette (Catppuccin Mocha has all 26 colors, for example). The page itself takes on the selected palette.
-- **Custom Color Selection**: Select specific colors from palettes or add your own.
+- **Custom Color Selection**: Select specific colors from palettes, add your own, or paste a whole palette as hex codes.
 - **Three Colorization Modes**: Tone Map, Palette Map, and Poster, each shown as a live thumbnail of your wallpaper.
 - **Before/After Comparison**: Drag a divider across the preview to compare with the original.
 - **Adjustments**: Strength, saturation, contrast, and brightness.
@@ -65,9 +65,9 @@ The live preview runs on a downscaled copy of the image; the full-size render ha
 
 ## How to Use
 
-1.  **Add a Wallpaper**: Drop an image anywhere on the page, or click the upload area to browse.
+1.  **Add a Wallpaper**: Drop or paste an image anywhere on the page, or click the upload area to browse.
 2.  **Choose a Palette**: Pick a theme, then a variant if it has several. Each mode starts with a suggested selection for the theme, so there is nothing to pick.
-3.  **Refine the Colors** (optional): Select all of the palette, drop colors you don't want, or add custom ones. "Default" brings the suggestion back.
+3.  **Refine the Colors** (optional): Select all of the palette, drop colors you don't want, or add custom ones. Pasting a list of hex codes (or a terminal, pywal, or base16 file) uses those instead. "Default" brings the suggestion back.
 4.  **Adjust**: Choose a mode and set the strength. The preview updates as you go.
 5.  **Download**: Pick PNG or JPEG. The full-size image is rendered and saved.
 

@@ -602,3 +602,23 @@ const relativeLuminance = (hex: string) => {
 // same contrast at a luminance of about 0.2.
 export const inkOn = (hex: string) =>
   relativeLuminance(hex) > 0.2 ? "#111827" : "#ffffff";
+
+// Far more than any color scheme has; keeps a pasted stylesheet from flooding
+// the swatches.
+const MAX_PASTED_COLORS = 64;
+
+// The hex colors in a piece of text, in order and without repeats. Reads
+// #aabbcc and 0xaabbcc anywhere, so a list, a terminal config, or a pywal file
+// all work. Bare aabbcc (as in base16 files) counts only when nothing is
+// prefixed and there are several, since "facade" is also a word.
+export const parseHexColors = (text: string) => {
+  const find = (pattern: RegExp) => [
+    ...new Set(
+      Array.from(text.matchAll(pattern), ([, hex]) => `#${hex.toLowerCase()}`)
+    ),
+  ];
+  const prefixed = find(/(?:#|0x)([0-9a-f]{6})\b/gi);
+  const bare = prefixed.length > 0 ? [] : find(/\b([0-9a-f]{6})\b/gi);
+
+  return (bare.length > 1 ? bare : prefixed).slice(0, MAX_PASTED_COLORS);
+};

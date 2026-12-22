@@ -12,6 +12,7 @@ export type ColorSelectionAction =
   | { type: "SET_PALETTE"; palette: string; defaultColors: string[] }
   | { type: "TOGGLE_COLOR"; color: string }
   | { type: "ADD_CUSTOM_COLOR"; color: string }
+  | { type: "SET_CUSTOM_PALETTE"; colors: string[] }
   | { type: "REMOVE_CUSTOM_COLOR"; color: string }
   | { type: "SET_CUSTOM_COLOR_INPUT"; input: string }
   | { type: "TOGGLE_CUSTOM_COLOR_INPUT" }
@@ -22,16 +23,25 @@ export const colorSelectionReducer = (
   action: ColorSelectionAction
 ): ColorSelectionState => {
   switch (action.type) {
-    case "SET_PALETTE":
-      // Custom colors survive a palette switch, including their selection.
+    case "SET_PALETTE": {
+      // Custom colors added to a theme survive a switch to another one. When
+      // only custom colors are in use they are the palette, so the theme takes
+      // over; they stay in the list, unselected.
+      const activeCustomColors = state.activeColors.filter((c) =>
+        state.customColors.includes(c)
+      );
+      const replacesTheme =
+        activeCustomColors.length === state.activeColors.length;
+
       return {
         ...state,
         selectedPalette: action.palette,
         activeColors: [
           ...action.defaultColors,
-          ...state.activeColors.filter((c) => state.customColors.includes(c)),
+          ...(replacesTheme ? [] : activeCustomColors),
         ],
       };
+    }
     case "TOGGLE_COLOR":
       return {
         ...state,
@@ -46,6 +56,12 @@ export const colorSelectionReducer = (
         ...state,
         customColors: [...state.customColors, action.color],
         activeColors: [...state.activeColors, action.color],
+      };
+    case "SET_CUSTOM_PALETTE":
+      return {
+        ...state,
+        customColors: action.colors,
+        activeColors: action.colors,
       };
     case "REMOVE_CUSTOM_COLOR":
       return {

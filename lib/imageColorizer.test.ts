@@ -19,9 +19,13 @@ class FakeImageData {
 const { colorize, DEFAULT_COLORIZE_OPTIONS } = await import(
   "./imageColorizer.ts"
 );
-const { colorPalettes, inkOn, paletteFamilies, DEFAULT_PALETTE } = await import(
-  "./colorPalettes.ts"
-);
+const {
+  colorPalettes,
+  inkOn,
+  paletteFamilies,
+  parseHexColors,
+  DEFAULT_PALETTE,
+} = await import("./colorPalettes.ts");
 
 const pixels = [
   [200, 30, 30, 255],
@@ -155,6 +159,25 @@ test("ink is readable on every palette color", () => {
       assert.ok(contrast(inkOn(color), color) >= 4.2, `${key} ${color}`);
     }
   }
+});
+
+test("hex colors are read from common palette formats", () => {
+  const two = ["#1e1e2e", "#cba6f7"];
+
+  for (const text of [
+    "#1e1e2e #cba6f7",
+    "#1E1E2E,#CBA6F7,#1e1e2e",
+    '{ "background": "#1e1e2e", "color1": "#cba6f7" }',
+    "background = '0x1e1e2e'\nmagenta = '0xcba6f7'",
+    'base00: "1e1e2e"\nbase0E: "cba6f7"',
+    "1e1e2e\ncba6f7",
+  ]) {
+    assert.deepEqual(parseHexColors(text), two, text);
+  }
+
+  assert.deepEqual(parseHexColors("#cba6f7"), ["#cba6f7"]);
+  // Ordinary text, a wrong length, and a lone bare word are not colors.
+  assert.deepEqual(parseHexColors("The facade of issue #12, #abc, #1e1e2eff"), []);
 });
 
 test("poster outputs only the selected colors", async () => {
