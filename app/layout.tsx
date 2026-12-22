@@ -13,15 +13,19 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
+const title = "WallRice: recolor wallpapers to Catppuccin, Gruvbox, Nord";
 const description =
   "WallRice is a small utility to colorize your wallpapers with your own color palettes.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://wallrice.xyz"),
-  title: "WallRice",
+  // The bare domain redirects here.
+  metadataBase: new URL("https://www.wallrice.xyz"),
+  title,
   description,
+  // Links with a palette or mode are all this one page.
+  alternates: { canonical: "/" },
   openGraph: {
-    title: "WallRice",
+    title,
     description,
     url: "/",
     siteName: "WallRice",
@@ -30,7 +34,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "WallRice",
+    title,
     description,
     images: ["/og.png"],
   },
